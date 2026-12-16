@@ -3291,14 +3291,8 @@ const PRODI_LIST = [["BM","Business Mathematics"],["PDI","Product Design Innovat
   ["REE","Renewable Energy Engineering"],["FBT","Food Business Technology"],
   ["DBT","Digital Business Technology"],["AIR","Artificial Intelligence & Robotics"]];
 let _sb=null, _profile=null, _portfolioId=null, _saveTimer=null, _saving=false, _statusSimpan="";
-let _secQ=[];   /* [{id,question}] dari tabel security_questions (skema v2) */
 /* Peran aktif disalin ke _profile.role/.prodi_code/.program_id/.nama agar kode lama tetap jalan. */
 const prodiId  = () => (_profile && _profile.program_id) || null;
-async function muatSecQ(){
-  if(_secQ.length) return _secQ;
-  try{ const r=await _sb.from("security_questions").select("id,question").eq("is_active",true).order("sort_order"); _secQ=r.data||[]; }catch(e){ _secQ=[]; }
-  return _secQ;
-}
 function aktifkanPeran(r){
   _profile.active=r; _profile.role=r.role;
   _profile.prodi_code=r.program_code||null; _profile.program_id=r.program_id||null;
@@ -3346,7 +3340,8 @@ function layarMasuk(){
     <label>Email</label><input id="inEmail" type="email" autocomplete="username">
     <label>Password</label><input id="inPass" type="password" autocomplete="current-password">
     <button class="auth-btn" onclick="aksiMasuk()">Masuk</button>
-    <div class="auth-link"><a onclick="layarDaftar()">Daftar akun baru</a> · <a onclick="layarLupa()">Lupa password?</a></div>`);
+    <div class="auth-link"><a onclick="layarDaftar()">Daftar akun baru</a></div>
+    <p class="auth-sub" style="text-align:center;margin-top:10px">Lupa password? Hubungi <b>Admin STEM</b> untuk mereset.</p>`);
   const p=document.getElementById("inPass"); if(p) p.addEventListener("keydown",e=>{ if(e.key==="Enter") aksiMasuk(); });
 }
 async function aksiMasuk(){
@@ -3355,11 +3350,7 @@ async function aksiMasuk(){
   if(error){ authErr(terjemahAuth(error.message)); return; }
   await setelahMasuk();
 }
-async function layarDaftar(){
-  await muatSecQ();
-  const qOpts = _secQ.length
-    ? _secQ.map(q=>`<option value="${q.id}">${esc(q.question)}</option>`).join("")
-    : `<option value="">(gagal memuat — jalankan skema db/ dahulu)</option>`;
+function layarDaftar(){
   bukaAuth(`<h2>Daftar akun</h2><div id="authErr" class="auth-galat"></div>
     <div class="auth-grid2">
       <div><label>Nama lengkap</label><input id="rgNama"></div>
@@ -3369,9 +3360,6 @@ async function layarDaftar(){
         <option value="dosen">Dosen</option><option value="kaprodi">Kaprodi</option>
         <option value="upm">UPM</option><option value="admin_stem">Admin STEM</option></select></div>
       <div class="full" id="rgProdiWrap"><label>Program studi</label><select id="rgProdi">${PRODI_LIST.map(p=>`<option value="${p[0]}">${p[0]} — ${esc(p[1])}</option>`).join("")}</select></div>
-      <div class="full"><label>Pertanyaan keamanan (untuk reset password tanpa email)</label>
-        <select id="rgQ">${qOpts}</select></div>
-      <div class="full"><label>Jawaban keamanan</label><input id="rgA"></div>
     </div>
     <button class="auth-btn" onclick="aksiDaftar()">Daftar</button>
     <div class="auth-link"><a onclick="layarMasuk()">Sudah punya akun? Masuk</a></div>`);
@@ -3385,48 +3373,15 @@ async function aksiDaftar(){
   authErr("");
   const pass=(document.getElementById("rgPass")||{}).value||"";
   if(pass.length<8){ authErr("Password minimal 8 karakter"); return; }
-  if(!val("rgQ")||!val("rgA")){ authErr("Isi pertanyaan & jawaban keamanan untuk fitur lupa password"); return; }
   const peran=val("rgRole");
   const prodi=(peran==="admin_stem"||peran==="upm")? null : val("rgProdi");
   const { data, error } = await _sb.auth.signUp({ email:val("rgEmail"), password:pass,
-    options:{ data:{ full_name:val("rgNama"), role:peran, prodi_code:prodi,
-      security_question_id:val("rgQ"), security_answer:val("rgA") } } });
+    options:{ data:{ full_name:val("rgNama"), role:peran, prodi_code:prodi } } });
   if(error){ authErr(terjemahAuth(error.message)); return; }
   if(data.session){ await setelahMasuk(); return; }
   const { error:e2 } = await _sb.auth.signInWithPassword({ email:val("rgEmail"), password:pass });
   if(e2){ toast("Akun dibuat. Jika belum bisa masuk, nonaktifkan 'Confirm email' di Supabase."); layarMasuk(); }
   else await setelahMasuk();
-}
-function layarLupa(){
-  bukaAuth(`<h2>Reset password</h2>
-    <p class="auth-sub">Tanpa email — verifikasi lewat pertanyaan keamanan yang Anda setel saat mendaftar.</p>
-    <div id="authErr" class="auth-galat"></div>
-    <label>Email</label><input id="lpEmail" type="email">
-    <button class="auth-btn" onclick="lupaAmbilQ()">Lanjut</button>
-    <div id="lpStep2" style="display:none">
-      <label>Pertanyaan keamanan</label><div id="lpQ" class="auth-q"></div>
-      <label>Jawaban</label><input id="lpA">
-      <label>Password baru (min. 8 karakter)</label><input id="lpNew" type="password">
-      <button class="auth-btn" onclick="lupaReset()">Setel password baru</button>
-    </div>
-    <div class="auth-link"><a onclick="layarMasuk()">Kembali ke Masuk</a></div>`);
-}
-async function lupaAmbilQ(){
-  authErr("");
-  const { data, error } = await _sb.rpc("security_question_for", { p_email: val("lpEmail") });
-  if(error){ authErr(error.message); return; }
-  if(!data){ authErr("Email tidak terdaftar atau belum menyetel pertanyaan keamanan. Hubungi Admin STEM."); return; }
-  document.getElementById("lpQ").textContent = data;
-  document.getElementById("lpStep2").style.display = "block";
-}
-async function lupaReset(){
-  authErr("");
-  const newpw=(document.getElementById("lpNew")||{}).value||"";
-  const { data, error } = await _sb.rpc("reset_password_with_security_answer",
-    { p_email: val("lpEmail"), p_answer: val("lpA"), p_new_password: newpw });
-  if(error){ authErr(error.message); return; }
-  if(!data || !data.ok){ authErr((data && data.error) || "Gagal reset password"); return; }
-  toast("Password berhasil diubah. Silakan masuk."); layarMasuk();
 }
 async function setelahMasuk(){
   const { data:{ user } } = await _sb.auth.getUser();
@@ -3474,7 +3429,7 @@ async function layarPortofolio(){
     ${r==='upm'?`<div class="auth-info">Peran <b>UPM</b>: akses baca untuk laporan CPL. Buka portofolio mana pun untuk melihat capaian (mode baca).</div>`:""}
     <table class="auth-tabel"><tbody>${rows||`<tr><td><i style="color:var(--tinta-2)">Belum ada portofolio.</i></td></tr>`}</tbody></table>
     ${r!=='upm'?`<button class="auth-btn" onclick="buatPortofolioDB()">+ Portofolio baru</button>`:""}
-    <div class="auth-link"><a onclick="lihatArsip()">Lihat arsip semester</a>${r==='admin_stem'?` · <a onclick="layarKewajiban()">Kelola MK berjalan</a>`:""}</div>`);
+    <div class="auth-link"><a onclick="lihatArsip()">Lihat arsip semester</a>${r==='admin_stem'?` · <a onclick="layarKewajiban()">Kelola MK berjalan</a> · <a onclick="layarResetPw()">Reset password pengguna</a>`:""}</div>`);
 }
 async function bukaPortofolioDB(id){
   authErr("");
@@ -3621,6 +3576,29 @@ async function hapusKewajiban(id){
   const { error } = await _sb.from("offerings").delete().eq("id",id);
   if(error){ authErr(error.message); return; }
   layarKewajiban();
+}
+
+async function layarResetPw(){
+  if(!_profile || _profile.role!=="admin_stem"){ toast("Hanya Admin STEM"); return; }
+  bukaAuth(`<div class="auth-top"><div><h2>Reset password pengguna</h2><p class="auth-sub">Admin STEM menyetel password baru untuk pengguna, tanpa email.</p></div>
+      <button class="tbl tbl-garis" onclick="layarPortofolio()">← Kembali</button></div>
+    <div id="authErr" class="auth-galat"></div>
+    <label>Email pengguna</label><input id="rpEmail" type="email">
+    <label>Password baru (min. 8 karakter)</label><input id="rpNew" type="password">
+    <button class="auth-btn" onclick="aksiResetPw()">Setel password baru</button>`);
+}
+async function aksiResetPw(){
+  authErr("");
+  const email=val("rpEmail"); const npw=(document.getElementById("rpNew")||{}).value||"";
+  if(!email){ authErr("Isi email pengguna"); return; }
+  if(npw.length<8){ authErr("Password baru minimal 8 karakter"); return; }
+  let prof=null;
+  try{ const r=await _sb.from("profiles").select("id,email").ilike("email",email).maybeSingle(); prof=r.data; }catch(e){}
+  if(!prof){ authErr("Pengguna dengan email itu tidak ditemukan"); return; }
+  const { data, error } = await _sb.rpc("admin_reset_password", { p_target: prof.id, p_new_password: npw });
+  if(error){ authErr(error.message); return; }
+  if(!data || !data.ok){ authErr((data && data.error) || "Gagal reset password"); return; }
+  toast("Password pengguna berhasil diubah ✓"); layarPortofolio();
 }
 
 /* ---------- Mulai ---------- */

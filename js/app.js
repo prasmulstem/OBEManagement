@@ -3287,9 +3287,9 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ tutupZoom(); tut
    (menggantikan localStorage sebagai penyimpanan utama)
 ========================================================= */
 const ROLE_LABEL = { admin_stem:"Admin STEM", kaprodi:"Kaprodi", dosen:"Dosen", upm:"UPM" };
-const PRODI_LIST = [["BM","Business Mathematics"],["PDI","Product Design Innovation"],
-  ["REE","Renewable Energy Engineering"],["FBT","Food Business Technology"],
-  ["DBT","Digital Business Technology"],["AIR","Artificial Intelligence & Robotics"]];
+const PRODI_LIST = [["BM","S1 Matematika"],["PDI","S1 Desain Produk"],
+  ["REE","S1 Teknik Energi Terbarukan"],["FBT","S1 Teknologi Pangan"],
+  ["DBT","S1 Rekayasa Perangkat Lunak"],["AIR","S1 Rekayasa Sistem Komputer"]];
 let _sb=null, _profile=null, _portfolioId=null, _saveTimer=null, _saving=false, _statusSimpan="";
 /* Peran aktif disalin ke _profile.role/.prodi_code/.program_id/.nama agar kode lama tetap jalan. */
 const prodiId  = () => (_profile && _profile.program_id) || null;
@@ -3355,11 +3355,10 @@ function layarDaftar(){
       <div><label>Nama lengkap</label><input id="rgNama"></div>
       <div><label>Email</label><input id="rgEmail" type="email"></div>
       <div><label>Password (min. 8)</label><input id="rgPass" type="password"></div>
-      <div><label>Peran</label><select id="rgRole" onchange="toggleProdiDaftar()">
-        <option value="dosen">Dosen</option><option value="kaprodi">Kaprodi</option></select></div>
+      <div><label>Peran</label><input value="Dosen" disabled><input id="rgRole" type="hidden" value="dosen"></div>
       <div class="full" id="rgProdiWrap"><label>Program studi</label><select id="rgProdi">${PRODI_LIST.map(p=>`<option value="${p[0]}">${p[0]} — ${esc(p[1])}</option>`).join("")}</select></div>
     </div>
-    <p class="auth-sub" style="margin-top:2px">Akun <b>Admin STEM</b> & <b>UPM</b> dibuat oleh pengelola, tidak lewat form ini. Peran <b>Kaprodi</b> menunggu persetujuan Admin STEM; <b>Dosen</b> langsung aktif.</p>
+    <p class="auth-sub" style="margin-top:2px">Form ini khusus <b>Dosen</b> (langsung aktif). Akun <b>Kaprodi</b>, <b>Admin STEM</b>, dan <b>UPM</b> sudah disiapkan pengelola — cukup masuk dengan email Anda.</p>
     <button class="auth-btn" onclick="aksiDaftar()">Daftar</button>
     <div class="auth-link"><a onclick="layarMasuk()">Sudah punya akun? Masuk</a></div>`);
   toggleProdiDaftar();

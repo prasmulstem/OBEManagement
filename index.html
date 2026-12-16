@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<!--
+  Generator Portofolio Perkuliahan (Outcome-Based Education)
+  Copyright (c) 2026 Ayomi Sasmito. Hak cipta dilindungi.
+  Berkas tunggal, berjalan lokal/offline. Menyertakan SheetJS (xlsx) — lisensi Apache-2.0.
+-->
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portofolio dan RPS OBE</title>
+<link rel="stylesheet" href="css/styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div id="topbar">
+  <span class="tb-brand">STEM OBE</span>
+  <span class="tb-user"></span>
+  <span class="tb-simpan"></span>
+  <span class="tb-aksi">
+    <button class="tbl tbl-garis tb-arsip" onclick="arsipkanSemester()">&#128451; Arsipkan semester</button>
+    <button class="tbl tbl-garis" onclick="kePortofolio()">&#8612; Daftar portofolio</button>
+    <button class="tbl tbl-garis" onclick="aksiKeluar()">Keluar</button>
+  </span>
+</div>
+<div id="authLatar" class="auth-latar tampil"><div class="auth-panel"><div class="auth-merk"><span>Portofolio &amp; RPS</span> <b>OBE</b><small>STEM OBE Management System</small></div><div class="auth-kotak"></div></div></div>
+<div class="app">
+  <!-- ===== Sidebar alur OBE ===== -->
+  <nav class="sisi" aria-label="Alur pembuatan portofolio">
+    <div class="merek" style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px">
+      <div>
+        <h1>Portofolio dan RPS <span>OBE</span></h1>
+        <p>Generator RPS & portofolio perkuliahan — alur Outcome-Based Education</p>
+      </div>
+      <button onclick="toggleSisi()" title="Sembunyikan menu" aria-label="Sembunyikan menu"
+        style="background:none;border:1px solid rgba(255,255,255,.35);color:#C7D6E4;border-radius:7px;width:30px;height:30px;cursor:pointer;flex:none;font-size:1rem">‹</button>
+    </div>
+    <ol class="alur" id="alurNav"></ol>
+    <div class="sisi-aksi">
+      <button class="tbl tbl-emas" onclick="bukaPortofolio()">🖨️ Cetak Portofolio (PDF)</button>
+      <button class="tbl tbl-emas" onclick="bukaRPS()">📄 Cetak RPS (PDF)</button>
+      <button class="tbl tbl-garis" onclick="eksporJSON()">⬇ Ekspor data (.json)</button>
+      <button class="tbl tbl-garis" onclick="document.getElementById('imporFile').click()">⬆ Impor data (.json)</button>
+      <input type="file" id="imporFile" accept=".json" style="display:none" onchange="imporJSON(this)">
+      <button class="tbl tbl-garis" onclick="resetData()">↺ Mulai baru</button>
+    </div>
+    <p class="kredit">© <span id="tahunKredit"></span> Ayomi Sasmito<br><span>Generator Portofolio Perkuliahan OBE</span></p>
+  </nav>
+
+  <!-- ===== Konten langkah ===== -->
+  <main class="konten" id="konten"></main>
+</div>
+
+<button id="tblSisi" onclick="toggleSisi()" title="Tampilkan menu" aria-label="Tampilkan menu">☰</button>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Modal pembesar isian: editor teks kaya -->
+<div id="zoomLatar" class="zoom-latar" onclick="if(event.target===this) tutupZoom()">
+  <div class="zoom-kotak">
+    <div class="zoom-kepala"><span id="zoomJudul">Perbesar isian</span>
+      <button class="tbl tbl-garis" onclick="tutupZoom()">Selesai ✕</button></div>
+    <div class="zoom-alat" role="toolbar" aria-label="Format teks">
+      <button type="button" onmousedown="event.preventDefault()" onclick="perintahZoom('bold')" title="Tebal (Ctrl+B)"><b>B</b></button>
+      <button type="button" onmousedown="event.preventDefault()" onclick="perintahZoom('italic')" title="Miring (Ctrl+I)"><i>I</i></button>
+      <button type="button" onmousedown="event.preventDefault()" onclick="perintahZoom('underline')" title="Garis bawah (Ctrl+U)"><u>U</u></button>
+      <span class="pisah"></span>
+      <button type="button" onmousedown="event.preventDefault()" onclick="perintahZoom('insertUnorderedList')" title="Daftar butir">• Daftar</button>
+      <button type="button" onmousedown="event.preventDefault()" onclick="perintahZoom('insertOrderedList')" title="Daftar bernomor">1. Nomor</button>
+      <span class="pisah"></span>
+      <button type="button" onmousedown="event.preventDefault()" onclick="perintahZoom('removeFormat')" title="Hapus format">Bersihkan</button>
+    </div>
+    <div id="zoomIsi" contenteditable="true" spellcheck="false" aria-label="Isi teks"></div>
+  </div>
+</div>
+
+<!-- Modal radar Sub-CPMK per mahasiswa -->
+<div id="radarLatar" class="zoom-latar" onclick="if(event.target===this) tutupRadar()">
+  <div class="zoom-kotak" style="width:min(600px,94vw)">
+    <div class="zoom-kepala"><span id="radarJudul">Radar Sub-CPMK</span>
+      <button class="tbl tbl-emas" onclick="tutupRadar()">Tutup</button></div>
+    <div id="radarIsi" style="padding:16px 18px; overflow:auto; max-height:78vh"></div>
+  </div>
+</div>
+<!-- Modal rincian soal per komponen -->
+<div id="soalLatar" class="zoom-latar" onclick="if(event.target===this) tutupSoal()">
+  <div class="zoom-kotak" style="width:min(940px,96vw)">
+    <div class="zoom-kepala"><span id="soalJudul">Rincian soal</span>
+      <button class="tbl tbl-emas" onclick="tutupSoal()">Tutup</button></div>
+    <div id="soalIsi" style="padding:16px 18px; overflow:auto; max-height:82vh"></div>
+  </div>
+</div>
+<div id="cetak"></div>
+<!-- Pustaka SheetJS (xlsx mini, MIT) disematkan agar impor/ekspor Excel tetap jalan tanpa internet -->
+<script src="js/vendor-sheetjs.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

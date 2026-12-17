@@ -3427,7 +3427,7 @@ async function layarPortofolio(){
     ${r==='upm'?`<div class="auth-info">Peran <b>UPM</b>: akses baca untuk laporan CPL. Buka portofolio mana pun untuk melihat capaian (mode baca).</div>`:""}
     <table class="auth-tabel"><tbody>${rows||`<tr><td><i style="color:var(--tinta-2)">Belum ada portofolio.</i></td></tr>`}</tbody></table>
     ${r!=='upm'?`<button class="auth-btn" onclick="buatPortofolioDB()">+ Portofolio baru</button>`:""}
-    <div class="auth-link"><a onclick="lihatArsip()">Lihat arsip semester</a>${(r==='admin_stem'||r==='upm')?` · <a onclick="layarDashboard()">Dashboard STEM</a>`:""}${(r==='admin_stem'||r==='kaprodi')?` · <a onclick="layarKurikulum()">Kurikulum</a>`:""}${r==='admin_stem'?` · <a onclick="layarKewajiban()">Kelola MK berjalan</a> · <a onclick="layarManajemenUser()">Manajemen pengguna</a>`:""}</div>`);
+    <div class="auth-link"><a onclick="lihatArsip()">Lihat arsip semester</a>${(r==='admin_stem'||r==='upm')?` · <a onclick="layarDashboard()">Dashboard STEM</a>`:""}${(r==='admin_stem'||r==='kaprodi')?` · <a onclick="layarKurikulum()">Kurikulum</a>`:""}${(r==='admin_stem'||r==='kaprodi'||r==='upm')?` · <a onclick="layarLaporan()">Laporan</a>`:""}${r==='admin_stem'?` · <a onclick="layarKewajiban()">Kelola MK berjalan</a> · <a onclick="layarManajemenUser()">Manajemen pengguna</a>`:""}</div>`);
 }
 async function bukaPortofolioDB(id){
   authErr("");
@@ -3916,6 +3916,219 @@ async function krkImport(input){
   }
   toast(`Impor selesai: ${nMK} MK, ${nCPL} CPL${gagal?`, ${gagal} gagal`:""}.`);
   await krkMuat();
+}
+
+/* ===== LAPORAN: transkrip mahasiswa + CPL per angkatan =====
+   admin_stem: pilih prodi · kaprodi: prodinya · upm: pilih prodi (baca). */
+let _lap={prodi:null,progId:null,progNama:"",tab:"cpl",mk:[],q:""};
+
+/* Angkatan dari NIM: NIM 8+ digit berawalan tahun -> 4 digit; selain itu 2 digit awal = tahun. */
+function lapAngkatan(nim){
+  const d=String(nim||"").replace(/\D/g,"");
+  if(d.length>=8 && /^(19|20)\d{2}/.test(d)) return d.slice(0,4);
+  if(d.length>=2){ const yy=d.slice(0,2); return (parseInt(yy,10)<=70?"20":"19")+yy; }
+  return "Lainnya";
+}
+const LAP_MUTU={A:4,AB:3.5,B:3,BC:2.5,C:2,D:1,E:0};
+
+/* Olah semua portofolio satu prodi dengan ENGINE aplikasi (tukar S sementara). */
+function lapOlah(rows){
+  const bak=S, out=[];
+  try{
+    (rows||[]).forEach(row=>{
+      S=Object.assign(dataAwal(), row.data||{}); migrasi();
+      const id=S.identitas||{};
+      const cplDefs=S.cpl.map(p=>({code:p.id, desc:p.deskripsi||""}));
+      const mhs=S.mahasiswa.map(m=>{
+        const na=nilaiAkhir(m), cpl={};
+        S.cpl.forEach(p=>{ const v=capaianCPLMhs(m,p.id); if(v!==null) cpl[p.id]=v; });
+        return {nim:String(m.nim||"").trim(), nama:(m.nama||"").trim(), na, huruf:huruf(na), cpl};
+      });
+      out.push({kode:id.kode||"", nama:id.mk||"(tanpa nama)", sks:angka(id.sks)||0,
+                tahun:id.tahun||"", semester:id.semester||"", kelas:id.kelas||"",
+                batas:angka(S.evaluasi&&S.evaluasi.batasCapaian)||70, cplDefs, mhs});
+    });
+  } finally { S=bak; }
+  return out;
+}
+
+/* ---------- entry ---------- */
+async function layarLaporan(prodiCode){
+  const r=_profile&&_profile.role;
+  if(r!=="admin_stem" && r!=="kaprodi" && r!=="upm"){ toast("Hanya Admin STEM / Kaprodi / UPM"); return; }
+  const prodi=prodiCode||(r==="kaprodi"?_profile.prodi_code:null);
+  if((r==="admin_stem"||r==="upm") && !prodi){ return lapPilihProdi(); }
+  _lap.prodi=prodi; _lap.tab="cpl"; _lap.q="";
+  bukaAuth(`<div class="auth-top"><div><h2>Laporan — ${esc(prodi)}</h2><p class="auth-sub" id="lapSub">Memuat…</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${(r==="admin_stem"||r==="upm")?`<button class="tbl tbl-garis" onclick="layarLaporan()">Ganti prodi</button>`:""}<button class="tbl tbl-garis" onclick="layarPortofolio()">← Kembali</button></div></div>
+    <div id="lapIsi"><div class="dash-load">Memuat portofolio prodi…</div></div>`);
+  lebarPanel(true);
+  await lapMuat();
+}
+async function lapPilihProdi(){
+  let progs=[]; try{ progs=(await _sb.from("programs").select("code,name").order("code")).data||[]; }catch(e){}
+  bukaAuth(`<div class="auth-top"><div><h2>Laporan prodi</h2><p class="auth-sub">Pilih program studi untuk melihat transkrip & capaian CPL.</p></div>
+    <button class="tbl tbl-garis" onclick="layarPortofolio()">← Kembali</button></div>
+    <div class="auth-perans">${progs.map(p=>`<button class="auth-peran" onclick="layarLaporan('${esc(p.code)}')">${esc(p.code)} — ${esc(p.name||"")}</button>`).join("")||'<i>Belum ada prodi.</i>'}</div>`);
+  lebarPanel(false);
+}
+async function lapMuat(){
+  const prodi=_lap.prodi; const box=()=>document.getElementById("lapIsi");
+  let prog=null; try{ prog=(await _sb.from("programs").select("id,code,name").eq("code",prodi).single()).data; }catch(e){}
+  if(!prog){ if(box()) box().innerHTML='<div class="auth-galat" style="display:block">Prodi tidak ditemukan.</div>'; return; }
+  _lap.progId=prog.id; _lap.progNama=prog.name||"";
+  let rows=[]; try{ rows=(await _sb.from("portfolios").select("data,status").eq("program_id",prog.id)).data||[]; }catch(e){}
+  _lap.mk=lapOlah(rows);
+  lapRender();
+}
+
+/* ---------- agregasi ---------- */
+function lapRekapCPL(){
+  const agg={}; // code -> {desc, sum, n, lulus, cat}
+  _lap.mk.forEach(k=>{
+    const desc={}; k.cplDefs.forEach(d=>desc[d.code]=d.desc);
+    k.mhs.forEach(m=>{ Object.keys(m.cpl).forEach(code=>{
+      const v=m.cpl[code]; if(!agg[code]) agg[code]={code,desc:desc[code]||"",sum:0,n:0,lulus:0,cat:krkCat(code)};
+      if(desc[code]&&!agg[code].desc) agg[code].desc=desc[code];
+      agg[code].sum+=v; agg[code].n++; if(v>=k.batas) agg[code].lulus++;
+    }); });
+  });
+  return Object.values(agg).sort((a,b)=> a.cat===b.cat? a.code.localeCompare(b.code,undefined,{numeric:true}) : "SPKKKU".indexOf(a.cat)-"SPKKKU".indexOf(b.cat))
+    .map(x=>({code:x.code,desc:x.desc,cat:x.cat,rata:x.n?x.sum/x.n:null,pct:x.n?100*x.lulus/x.n:0,n:x.n}));
+}
+function lapPerAngkatan(){
+  const ang={}; // year -> code -> {sum,n,lulus}
+  _lap.mk.forEach(k=>{ k.mhs.forEach(m=>{ const y=lapAngkatan(m.nim);
+    if(!ang[y]) ang[y]={};
+    Object.keys(m.cpl).forEach(code=>{ const v=m.cpl[code];
+      if(!ang[y][code]) ang[y][code]={sum:0,n:0,lulus:0}; ang[y][code].sum+=v; ang[y][code].n++; if(v>=k.batas) ang[y][code].lulus++; });
+  }); });
+  const years=Object.keys(ang).sort();
+  const codes=[...new Set(lapRekapCPL().map(x=>x.code))];
+  return {years,codes,ang};
+}
+function lapTranskrip(){
+  const stu={}; // nim -> {nim,nama,angkatan, mk:[{kode,nama,sks,na,huruf}], cplSum:{code:{sum,n}}}
+  _lap.mk.forEach(k=>{ k.mhs.forEach(m=>{ if(!m.nim) return;
+    if(!stu[m.nim]) stu[m.nim]={nim:m.nim,nama:m.nama,angkatan:lapAngkatan(m.nim),mk:[],cplSum:{}};
+    if(m.nama && !stu[m.nim].nama) stu[m.nim].nama=m.nama;
+    stu[m.nim].mk.push({kode:k.kode,nama:k.nama,sks:k.sks,na:m.na,huruf:m.huruf});
+    Object.keys(m.cpl).forEach(code=>{ const c=stu[m.nim].cplSum; if(!c[code]) c[code]={sum:0,n:0}; c[code].sum+=m.cpl[code]; c[code].n++; });
+  }); });
+  return Object.values(stu).map(s=>{
+    let tsks=0,tmutu=0; s.mk.forEach(x=>{ tsks+=x.sks; tmutu+=(LAP_MUTU[x.huruf]||0)*x.sks; });
+    s.ipk= tsks? tmutu/tsks : 0; s.totalSks=tsks;
+    s.cpl=Object.keys(s.cplSum).map(code=>({code, rata:s.cplSum[code].n? s.cplSum[code].sum/s.cplSum[code].n:null}));
+    return s;
+  }).sort((a,b)=> a.angkatan===b.angkatan? a.nim.localeCompare(b.nim,undefined,{numeric:true}) : a.angkatan.localeCompare(b.angkatan));
+}
+
+/* ---------- render ---------- */
+function lapRender(){
+  const nMhs=new Set(); _lap.mk.forEach(k=>k.mhs.forEach(m=>{ if(m.nim) nMhs.add(m.nim); }));
+  const sub=document.getElementById("lapSub");
+  if(sub) sub.textContent=`${_lap.progNama||_lap.prodi} · ${_lap.mk.length} portofolio · ${nMhs.size} mahasiswa. Dihitung langsung dari nilai pada portofolio (engine CPL yang sama dengan layar Capaian).`;
+  const tab=(id,t)=>`<button class="krk-tab ${_lap.tab===id?"aktif":""}" onclick="lapTab('${id}')">${t}</button>`;
+  const body = _lap.tab==="cpl"? lapViewCPL() : _lap.tab==="angkatan"? lapViewAngkatan() : lapViewTranskrip();
+  const html=`<div class="krk-bar">
+      <div class="krk-tabs">${tab("cpl","Rekap CPL prodi")}${tab("angkatan","CPL per angkatan")}${tab("transkrip","Transkrip mahasiswa")}</div>
+      <div class="krk-aksi"><button class="tbl tbl-garis" onclick="lapExport()">⤓ Ekspor Excel</button></div>
+    </div>
+    ${_lap.mk.length? body : '<div class="auth-info" style="display:block">Belum ada portofolio untuk prodi ini. Minta dosen mengisi & menyimpan portofolio, lalu buka laporan lagi.</div>'}`;
+  const box=document.getElementById("lapIsi"); if(box) box.innerHTML=html;
+}
+function lapTab(t){ _lap.tab=t; lapRender(); }
+function lapBar(v){ const p=Math.max(0,Math.min(100,v||0)); const c= v>=70?"#2E8B57": v>=55?"#C99117":"#B4433B";
+  return `<div class="lap-bar"><div class="lap-bar-isi" style="width:${p}%;background:${c}"></div></div>`; }
+
+function lapViewCPL(){
+  const rek=lapRekapCPL();
+  if(!rek.length) return '<div class="auth-info" style="display:block">Belum ada nilai CPL yang dapat dihitung.</div>';
+  const CATN={S:"Sikap",P:"Pengetahuan",KK:"Keterampilan Khusus",KU:"Keterampilan Umum"};
+  let out="", cur=null;
+  rek.forEach(x=>{ if(x.cat!==cur){ cur=x.cat; out+=`<tr class="lap-grp"><td colspan="4">${CATN[cur]||cur}</td></tr>`; }
+    out+=`<tr><td><b>${esc(x.code)}</b></td><td class="lap-desc">${esc(x.desc||"")}</td>
+      <td style="white-space:nowrap"><b>${x.rata==null?"–":x.rata.toFixed(1)}</b> ${lapBar(x.rata)}</td>
+      <td style="text-align:center"><span class="lencana ${x.pct>=70?"capai":"gagal"}">${x.pct.toFixed(0)}%</span><div class="lap-n">${x.n} nilai</div></td></tr>`; });
+  const all=rek.filter(x=>x.rata!=null); const rata=all.length? all.reduce((a,b)=>a+b.rata,0)/all.length:0;
+  return `<div class="lap-ket">Rata-rata capaian tiap CPL untuk seluruh angkatan di prodi ini. Persentase = mahasiswa yang mencapai ambang kelulusan tiap mata kuliah.</div>
+    <table class="tbl-data lap-tabel"><thead><tr><th>CPL</th><th>Deskripsi</th><th>Rata-rata capaian</th><th style="text-align:center">% tercapai</th></tr></thead>
+    <tbody>${out}</tbody>
+    <tfoot><tr><td colspan="2"><b>Rata-rata seluruh CPL</b></td><td><b>${rata.toFixed(1)}</b></td><td></td></tr></tfoot></table>`;
+}
+function lapViewAngkatan(){
+  const {years,codes,ang}=lapPerAngkatan();
+  if(!years.length) return '<div class="auth-info" style="display:block">Belum ada data angkatan.</div>';
+  const head=`<th>Angkatan</th>`+codes.map(c=>`<th title="${esc(c)}">${esc(c)}</th>`).join("")+`<th>Rata-rata</th>`;
+  const rows=years.map(y=>{ let sum=0,n=0;
+    const tds=codes.map(c=>{ const o=ang[y][c]; if(!o||!o.n) return `<td class="lap-kosong">–</td>`;
+      const v=o.sum/o.n; sum+=v; n++; const cl=v>=70?"baik":v>=55?"sedang":"kurang";
+      return `<td class="lap-sel ${cl}" title="${c}: ${v.toFixed(1)} (${o.n} nilai)">${v.toFixed(0)}</td>`; }).join("");
+    return `<tr><td><b>${esc(y)}</b></td>${tds}<td><b>${n?(sum/n).toFixed(1):"–"}</b></td></tr>`; }).join("");
+  return `<div class="lap-ket">Rata-rata capaian CPL per angkatan (dari NIM). Warna: hijau ≥70, kuning 55–69, merah &lt;55. Arahkan kursor ke sel untuk detail.</div>
+    <div class="lap-scroll"><table class="tbl-data lap-matriks"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function lapViewTranskrip(){
+  const stu=lapTranskrip();
+  const q=_lap.q.trim().toLowerCase();
+  const list=q? stu.filter(s=> (s.nim+" "+s.nama).toLowerCase().includes(q)) : stu;
+  const cards=list.map(s=>{
+    const mkRows=s.mk.map(x=>`<tr><td>${esc(x.kode||"")}</td><td>${esc(x.nama)}</td><td style="text-align:center">${x.sks}</td>
+        <td style="text-align:right"><b>${x.na.toFixed(1)}</b></td><td style="text-align:center"><span class="kode-tag">${x.huruf}</span></td></tr>`).join("");
+    const cpl=s.cpl.filter(c=>c.rata!=null).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}))
+      .map(c=>`<span class="lap-pil"><b>${esc(c.code)}</b> ${c.rata.toFixed(0)}</span>`).join("");
+    return `<details class="lap-mhs"><summary><span class="lap-mhs-nim">${esc(s.nim)}</span> <span class="lap-mhs-nama">${esc(s.nama||"(tanpa nama)")}</span>
+        <span class="lap-mhs-meta">Angk. ${esc(s.angkatan)} · ${s.totalSks} SKS · IPK ${s.ipk.toFixed(2)}</span></summary>
+      <div class="lap-mhs-isi">
+        <table class="tbl-data lap-tabel"><thead><tr><th>Kode</th><th>Mata kuliah</th><th style="text-align:center">SKS</th><th style="text-align:right">Nilai</th><th style="text-align:center">Huruf</th></tr></thead>
+          <tbody>${mkRows}</tbody></table>
+        <div class="lap-cpl-lampiran"><div class="lap-cpl-judul">Lampiran capaian CPL mahasiswa</div><div class="lap-pils">${cpl||'<i style="color:var(--tinta-2)">—</i>'}</div></div>
+      </div></details>`; }).join("");
+  return `<div class="lap-ket">Transkrip tiap mahasiswa: nilai per mata kuliah (gabungan semua portofolio prodi) beserta lampiran hasil pengukuran CPL. IPK dari bobot mutu × SKS.</div>
+    <input class="lap-cari" placeholder="Cari NIM atau nama…" value="${esc(_lap.q)}" oninput="_lap.q=this.value; lapRenderList()">
+    <div id="lapList" class="lap-daftar">${cards||'<i style="color:var(--tinta-2)">Tidak ada mahasiswa cocok.</i>'}</div>`;
+}
+function lapRenderList(){
+  const stu=lapTranskrip(); const q=_lap.q.trim().toLowerCase();
+  const list=q? stu.filter(s=>(s.nim+" "+s.nama).toLowerCase().includes(q)):stu;
+  const cards=list.map(s=>{
+    const mkRows=s.mk.map(x=>`<tr><td>${esc(x.kode||"")}</td><td>${esc(x.nama)}</td><td style="text-align:center">${x.sks}</td>
+        <td style="text-align:right"><b>${x.na.toFixed(1)}</b></td><td style="text-align:center"><span class="kode-tag">${x.huruf}</span></td></tr>`).join("");
+    const cpl=s.cpl.filter(c=>c.rata!=null).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}))
+      .map(c=>`<span class="lap-pil"><b>${esc(c.code)}</b> ${c.rata.toFixed(0)}</span>`).join("");
+    return `<details class="lap-mhs"><summary><span class="lap-mhs-nim">${esc(s.nim)}</span> <span class="lap-mhs-nama">${esc(s.nama||"(tanpa nama)")}</span>
+        <span class="lap-mhs-meta">Angk. ${esc(s.angkatan)} · ${s.totalSks} SKS · IPK ${s.ipk.toFixed(2)}</span></summary>
+      <div class="lap-mhs-isi">
+        <table class="tbl-data lap-tabel"><thead><tr><th>Kode</th><th>Mata kuliah</th><th style="text-align:center">SKS</th><th style="text-align:right">Nilai</th><th style="text-align:center">Huruf</th></tr></thead>
+          <tbody>${mkRows}</tbody></table>
+        <div class="lap-cpl-lampiran"><div class="lap-cpl-judul">Lampiran capaian CPL mahasiswa</div><div class="lap-pils">${cpl||'<i style="color:var(--tinta-2)">—</i>'}</div></div>
+      </div></details>`; }).join("");
+  const box=document.getElementById("lapList"); if(box) box.innerHTML=cards||'<i style="color:var(--tinta-2)">Tidak ada mahasiswa cocok.</i>';
+}
+
+/* ---------- Ekspor Excel ---------- */
+function lapExport(){
+  if(typeof XLSX==="undefined"){ toast("Modul Excel belum siap"); return; }
+  const wb=XLSX.utils.book_new();
+  const rek=lapRekapCPL();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(
+    [["Kode CPL","Kategori","Deskripsi","Rata-rata capaian","% tercapai","Jumlah nilai"]].concat(
+      rek.map(x=>[x.code,x.cat,x.desc,x.rata==null?"":Number(x.rata.toFixed(2)),Number(x.pct.toFixed(1)),x.n]))), "Rekap CPL");
+  const {years,codes,ang}=lapPerAngkatan();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(
+    [["Angkatan"].concat(codes)].concat(years.map(y=>[y].concat(codes.map(c=>{ const o=ang[y][c]; return o&&o.n? Number((o.sum/o.n).toFixed(2)):""; }))))), "CPL per Angkatan");
+  const stu=lapTranskrip();
+  const tr=[["Angkatan","NIM","Nama","Kode MK","Mata kuliah","SKS","Nilai","Huruf"]];
+  stu.forEach(s=>s.mk.forEach(x=>tr.push([s.angkatan,s.nim,s.nama,x.kode,x.nama,x.sks,Number(x.na.toFixed(2)),x.huruf])));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tr), "Transkrip");
+  const cp=[["Angkatan","NIM","Nama","Kode CPL","Capaian"]];
+  stu.forEach(s=>s.cpl.filter(c=>c.rata!=null).forEach(c=>cp.push([s.angkatan,s.nim,s.nama,c.code,Number(c.rata.toFixed(2))])));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cp), "Capaian CPL Mhs");
+  const ipk=[["Angkatan","NIM","Nama","Total SKS","IPK"]];
+  stu.forEach(s=>ipk.push([s.angkatan,s.nim,s.nama,s.totalSks,Number(s.ipk.toFixed(2))]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ipk), "IPK");
+  XLSX.writeFile(wb, `Laporan_${_lap.prodi}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast("Excel laporan diunduh ✓");
 }
 
 /* ---------- Mulai ---------- */

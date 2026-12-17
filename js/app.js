@@ -1522,7 +1522,7 @@ function rNilai(){
       Kolom <b>No, NIM, Nama</b> tetap menempel di kiri saat tabel digulir ke kanan.</p>
       <table class="tabel-nilai" style="min-width:${window._lebarTabelNilai}px"><thead><tr><th class="lekat lekat1">No</th><th class="lekat lekat2">NIM</th><th class="lekat lekat3">Nama</th>${kolomA}${kolomK}<th>Nilai Akhir</th><th></th></tr></thead><tbody>${baris}</tbody></table>`
       : `<div class="kosong">Belum ada mahasiswa.</div>`}
-    <div style="margin-top:12px"><button class="tbl tbl-utama" onclick="tambahMhs()">+ Tambah mahasiswa</button></div></div>`;
+    <div style="margin-top:12px"><button class="tbl tbl-utama" onclick="tambahMhs()">+ Tambah mahasiswa</button> <button class="tbl tbl-garis" onclick="pesertaSinkron()" title="Tambahkan mahasiswa aktif angkatan MK ini + mahasiswa mengulang dari data prodi">⟳ Ambil peserta terdaftar</button></div></div>`;
 }
 
 /* ---------- 6b. Impor & ekspor Excel (SheetJS, tersemat — bekerja offline) ---------- */
@@ -4230,7 +4230,7 @@ async function layarDashboardDosen(){
       <div class="chips">${chip(adaRps,"RPS")}${chip(nl.n>0,`Nilai ${nl.n}/${nl.total||0}`)}${chip(fin,"Portofolio")}</div>
       <div class="tugas-aksi">${pf
         ? `<button class="tbl tbl-utama" onclick="bukaPortofolioDB('${pf.id}')">Buka portofolio & RPS</button>`
-        : `<button class="tbl tbl-utama" onclick="mulaiPortofolioKelas('${c.class_id}','${esc(c.course_code||"")}','${esc((c.course_name||"").replace(/'/g,""))}','${esc(c.term||"")}','${c.program_id||""}')">Mulai portofolio & RPS</button>`}</div>
+        : `<button class="tbl tbl-utama" onclick="mulaiPortofolioKelas('${c.class_id}','${esc(c.course_code||"")}','${esc((c.course_name||"").replace(/'/g,""))}','${esc(c.term||"")}','${c.program_id||""}')">Mulai portofolio & RPS</button>`}<button class="tbl tbl-garis" onclick="pesertaKelas('${c.class_id}')">Peserta</button></div>
     </article>`; }).join("");
   const html=`<div class="stat-ring">
       <div class="stat"><div class="stat-n">${cls.length}</div><div class="stat-l">MK ditugaskan</div></div>
@@ -4262,7 +4262,7 @@ async function mulaiPortofolioKelas(classId, kode, nama, term, programId){
   const { data, error } = await _sb.from("portfolios").insert(row).select("id").single();
   if(error){ toast("Gagal membuat portofolio: "+error.message); return; }
   _portfolioId=data.id; migrasi(); masukAplikasi();
-  if(isi) toast(`Terisi otomatis dari data Kaprodi: ${isi.cpl} CPL, ${isi.cpmk} CPMK. Silakan susun Sub-CPMK — semua tetap bisa diubah`);
+  if(isi) toast(`Terisi otomatis dari data Kaprodi: ${isi.cpl} CPL, ${isi.cpmk} CPMK${isi.mhs?`, ${isi.mhs} mahasiswa peserta`:""}. Silakan susun Sub-CPMK — semua tetap bisa diubah`);
 }
 
 /* ---------- PENUGASAN MK -> DOSEN (Kaprodi prodinya; Admin semua) ---------- */
@@ -5281,7 +5281,8 @@ async function tgMuat(){
   if(!prog){ if(box()) box().innerHTML='<div class="auth-galat" style="display:block">Prodi tidak ditemukan.</div>'; return; }
   _tg.progId=prog.id;
   let offs=[],cls=[],roles=[];
-  try{ offs=(await _sb.from("offerings").select("id,term,academic_year,semester,is_running,curriculum_course_id,curriculum_courses(code,sks,courses!curriculum_courses_course_id_fkey(code,name),curricula(program_id))")).data||[]; }catch(e){}
+  { const sel="id,term,academic_year,semester,is_running,curriculum_course_id,curriculum_courses(code,sks,courses!curriculum_courses_course_id_fkey(code,name),curricula(program_id))";
+    try{ let r=await _sb.from("offerings").select("cohort_year,"+sel); if(r.error) r=await _sb.from("offerings").select(sel); offs=r.data||[]; }catch(e){} }
   try{ cls=(await _sb.from("classes").select("id,offering_id,curriculum_course_id,lecturer_id,term,academic_year,cohort_year,status,profiles(full_name,email)")).data||[]; }catch(e){}
   try{ roles=(await _sb.from("user_roles").select("user_id,role,program_id,programs(code),profiles(id,full_name,email)")).data||[]; }catch(e){}
   _tg.off=offs.filter(o=>{ const cu=o.curriculum_courses&&o.curriculum_courses.curricula; return cu&&cu.program_id===prog.id && o.is_running; });
@@ -5301,7 +5302,7 @@ function tgRender(){
     const ass=_tg.cls.filter(c=>c.offering_id===o.id);
     const chips=ass.map(c=>`<span class="chip ok">${esc((c.profiles&&(c.profiles.full_name||c.profiles.email))||"dosen")}${c.cohort_year?" · "+c.cohort_year:""}
         <a class="chip-x" title="Hapus penugasan" onclick="tgHapus('${c.id}')">×</a></span>`).join("")||'<span class="chip no">belum ada dosen</span>';
-    return `<tr><td><b>${esc(cc.code||co.code||"")}</b> ${esc(co.name||"")}${cc.sks?` <span class="sel-sub">· ${cc.sks} SKS</span>`:""}</td><td>${esc(o.term||"")}</td>
+    return `<tr><td><b>${esc(cc.code||co.code||"")}</b> ${esc(co.name||"")}${cc.sks?` <span class="sel-sub">· ${cc.sks} SKS</span>`:""}</td><td>${esc(o.term||"")}${o.cohort_year>0?`<div class="sel-sub">Angkatan ${o.cohort_year}</div>`:""}</td>
       <td><div class="chips">${chips}</div></td>
       <td class="a2-aksi"><button class="tbl tbl-utama" onclick="tgPilih('${o.id}')">+ Dosen</button></td></tr>
       ${_tg.buka===o.id?`<tr class="tg-pilih-baris"><td colspan="4">${tgPanel(o,ass)}</td></tr>`:""}`; }).join("");
@@ -5316,7 +5317,7 @@ function tgPanel(o,ass){
   const sudah=new Set(ass.map(c=>c.lecturer_id)), qd=_tg.qd||"";
   const list=_tg.dosen.filter(d=>a2Cocok(d.nama+" "+d.email+" "+d.prodi.join(" "),qd));
   return `<div class="tg-panel"><div class="a2-filter"><input id="tgQd" placeholder="Cari dosen (nama / email / prodi)…" value="${esc(qd)}" oninput="_tg.qd=this.value; tgSaringDosen('${o.id}')">
-      <input id="tgAng" type="number" placeholder="Angkatan (opsional)" style="max-width:190px"></div>
+      <input id="tgAng" type="number" placeholder="Angkatan (opsional)" value="${o.cohort_year>0?o.cohort_year:""}" style="max-width:190px"></div>
     <div class="tg-daftar" id="tgDaftar">${tgDaftarHtml(list,sudah)}</div>
     <div class="kj-aksi"><button class="tbl tbl-utama" onclick="tgTugaskanBanyak('${o.id}','${o.curriculum_course_id}','${esc(o.term||"")}','${esc(o.academic_year||"")}')">Tugaskan dosen terpilih</button>
       <button class="tbl tbl-garis" onclick="_tg.buka=null; tgRender()">Tutup</button></div></div>`;
@@ -5480,6 +5481,401 @@ function a2Tata(root){
 }
 (function(){ const el=document.getElementById("authLatar"); if(!el||typeof MutationObserver==="undefined") return;
   let jadwal=null; new MutationObserver(()=>{ if(jadwal) return; jadwal=setTimeout(()=>{ jadwal=null; a2Tata(el); },0); }).observe(el,{childList:true,subtree:true}); })();
+
+/* ===== MAHASISWA PER ANGKATAN + MK BERJALAN PER ANGKATAN + PESERTA KELAS (2026-12-17 malam) =====
+   - Layar Mahasiswa (Admin STEM & Kaprodi): data per prodi & angkatan, status aktif/cuti/DO/keluar, impor/ekspor Excel.
+   - MK berjalan dipilih PER ANGKATAN dari daftar MK kurikulum angkatan itu (offerings.cohort_year; 0 = semua angkatan).
+   - Peserta kelas otomatis = mahasiswa AKTIF prodi & angkatan itu; mahasiswa MENGULANG ditambah manual (dosen/admin/kaprodi).
+   - Portofolio: tombol "Ambil peserta terdaftar" + isi otomatis saat dosen memulai portofolio kelas.
+   Butuh SQL 18_mahasiswa_angkatan.sql. */
+
+const MH_STATUS=[["aktif","Aktif"],["cuti","Cuti"],["do","DO"],["keluar","Keluar"]];
+const MH_LABEL=Object.fromEntries(MH_STATUS);
+const A3_PERLU18="Fitur ini butuh pembaruan database: jalankan 18_mahasiswa_angkatan.sql di Supabase (SQL Editor).";
+function mhStatusNorm(v){ const s=String(v||"").trim().toLowerCase(); if(!s) return "aktif";
+  if(/^akt/.test(s)) return "aktif"; if(/cuti/.test(s)) return "cuti"; if(/^d\.?o\b|^do$|drop/.test(s)) return "do"; if(/kel|undur/.test(s)) return "keluar"; return null; }
+function mhAngNim(nim){ const a=lapAngkatan(nim); return /^\d{4}$/.test(a)?parseInt(a,10):null; }
+function a3Perlu18(err){ return !!err && /cohort_year|status|v_class_participants|kind|schema cache|does not exist/i.test(err.message||""); }
+async function a3Semua(buat){
+  let out=[], dari=0;
+  for(let i=0;i<50;i++){ const {data,error}=await buat().range(dari,dari+999); if(error) return {data:out,error};
+    out=out.concat(data||[]); if(!data||data.length<1000) break; dari+=1000; }
+  return {data:out,error:null};
+}
+function a3Modal(html){ a3Tutup(); const d=document.createElement("div"); d.id="a3Modal"; d.className="a3-modal";
+  d.innerHTML=`<div class="a3-modal-isi"><button class="a3-x" onclick="a3Tutup()" title="Tutup">×</button><div id="a3ModalIsi">${html}</div></div>`;
+  d.addEventListener("click",e=>{ if(e.target===d) a3Tutup(); }); document.body.appendChild(d); }
+function a3Tutup(){ const d=document.getElementById("a3Modal"); if(d) d.remove(); }
+function a3StatusLencana(s){ const c=s==="aktif"?"capai":(s==="cuti"?"netral":"gagal"); return `<span class="lencana ${c}">${MH_LABEL[s]||esc(s||"-")}</span>`; }
+
+/* ================= LAYAR MAHASISWA ================= */
+let _mh={prodi:null,ang:"",status:"",q:"",list:[],progs:[],err:""};
+async function layarMahasiswa(){
+  if(!_profile){ return; }
+  const r=_profile.role; if(r!=="admin_stem"&&r!=="kaprodi"){ toast("Hanya Admin STEM / Kaprodi"); return; }
+  if(r==="kaprodi") _mh.prodi=_profile.prodi_code; else if(_mh.prodi===null) _mh.prodi=kerjaProdi()||"";
+  bukaAuth(`<header class="pg-head"><div><h2>Mahasiswa</h2><p class="pg-sub">Data mahasiswa per prodi & angkatan. Mahasiswa berstatus <b>Aktif</b> otomatis menjadi peserta MK berjalan angkatannya. Mahasiswa mengulang ditambahkan manual di <b>Peserta</b> (menu MK berjalan atau kartu MK dosen).</p></div>
+      <div class="pg-act"><button class="tbl tbl-utama" onclick="mhFormBaru()">+ Tambah mahasiswa</button>
+        <label class="tbl tbl-garis krk-impor">⇧ Impor Excel<input type="file" accept=".xlsx,.xls,.csv" onchange="mhImpor(this)" hidden></label>
+        <button class="tbl tbl-garis" onclick="mhEkspor()">⤓ Ekspor Excel</button>
+        <button class="tbl tbl-garis" onclick="mhTemplat()">Templat impor</button></div></header>
+    <div class="pg-body"><div id="authErr" class="auth-galat"></div><div id="mhForm"></div><div id="mhIsi"><div class="dash-load">Memuat…</div></div></div>`);
+  await mhMuat();
+}
+function mhPc(id){ const p=_mh.progs.find(x=>x.id===id); return p?p.code:""; }
+async function mhMuat(){
+  try{ _mh.progs=(await _sb.from("programs").select("id,code,name").order("code")).data||[]; }catch(e){}
+  const p=_mh.progs.find(x=>x.code===_mh.prodi);
+  const ambil=kol=>a3Semua(()=>{ let q=_sb.from("students").select(kol).order("nim"); if(p) q=q.eq("program_id",p.id); return q; });
+  let res=await ambil("id,nim,name,program_id,cohort_year,status"); _mh.err="";
+  if(res.error && a3Perlu18(res.error)){ _mh.err=A3_PERLU18; res=await ambil("id,nim,name,program_id,cohort_year"); (res.data||[]).forEach(x=>x.status="aktif"); }
+  else if(res.error) _mh.err=res.error.message;
+  _mh.list=res.data||[]; mhRender();
+}
+function mhSaring(){ return _mh.list.filter(s=>(!_mh.ang||String(s.cohort_year||"")===String(_mh.ang)) && (!_mh.status||s.status===_mh.status) && a2Cocok((s.nim||"")+" "+(s.name||""),_mh.q)); }
+function mhRender(){
+  const box=document.getElementById("mhIsi"); if(!box) return;
+  const r=_profile.role, angs=[...new Set(_mh.list.map(s=>s.cohort_year).filter(Boolean))].sort((a,b)=>b-a);
+  const rekap=angs.map(a=>{ const l=_mh.list.filter(s=>s.cohort_year===a); const ak=l.filter(s=>s.status==="aktif").length;
+    return `<button class="mh-ang ${String(a)===String(_mh.ang)?"aktif":""}" onclick="_mh.ang='${String(a)===String(_mh.ang)?"":a}'; mhRender()"><b>${a}</b><small>${ak} aktif / ${l.length}</small></button>`; }).join("");
+  const list=mhSaring();
+  const rows=list.slice(0,1500).map(s=>`<tr><td><input type="checkbox" class="mhCek" value="${s.id}"></td><td><b>${esc(s.nim)}</b></td>
+      <td><input class="mh-in" value="${esc(s.name||"")}" onchange="mhUbah('${s.id}','name',this.value)"></td><td>${esc(mhPc(s.program_id))}</td>
+      <td><input class="mh-in mh-ang-in" type="number" value="${s.cohort_year||""}" onchange="mhUbah('${s.id}','cohort_year',this.value?parseInt(this.value,10):null)"></td>
+      <td><select class="mh-st st-${s.status}" onchange="mhUbah('${s.id}','status',this.value)">${MH_STATUS.map(([k,l])=>`<option value="${k}" ${k===s.status?"selected":""}>${l}</option>`).join("")}</select></td>
+      <td class="a2-aksi"><button class="tbl-hapus" title="Hapus" onclick="mhHapus(['${s.id}'])">✕</button></td></tr>`).join("");
+  box.innerHTML=`${_mh.err?`<div class="auth-galat" style="display:block">${esc(_mh.err)}</div>`:""}
+    <div class="a2-filter">${r==="admin_stem"?`<select onchange="_mh.prodi=this.value; _mh.ang=''; mhMuat()">${a2OpsiProdi(_mh.prodi,true)}</select>`:`<b>${esc(_mh.prodi||"")}</b>`}
+      <select onchange="_mh.ang=this.value; mhRender()"><option value="">Semua angkatan</option>${angs.map(a=>`<option ${String(a)===String(_mh.ang)?"selected":""}>${a}</option>`).join("")}</select>
+      <select onchange="_mh.status=this.value; mhRender()"><option value="">Semua status</option>${MH_STATUS.map(([k,l])=>`<option value="${k}" ${k===_mh.status?"selected":""}>${l}</option>`).join("")}</select>
+      <input id="mhQ" placeholder="Cari NIM atau nama…" value="${esc(_mh.q)}" oninput="_mh.q=this.value; clearTimeout(_mh.t); _mh.t=setTimeout(()=>{mhRender(); const i=document.getElementById('mhQ'); if(i){i.focus(); i.setSelectionRange(_mh.q.length,_mh.q.length);}},250)">
+      <span class="a2-jml">${list.length} dari ${_mh.list.length} mahasiswa</span></div>
+    ${rekap?`<div class="mh-rekap">${rekap}</div>`:""}
+    <div class="a2-filter mh-massal">Yang dicentang: <select id="mhStMassal">${MH_STATUS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select>
+      <button class="tbl tbl-garis" onclick="mhStatusMassal()">Ubah status</button>
+      <button class="tbl tbl-garis" onclick="mhHapus([...document.querySelectorAll('.mhCek:checked')].map(x=>x.value))">Hapus</button></div>
+    <table class="auth-tabel a2-tabel"><thead><tr><th style="width:34px"><input type="checkbox" onchange="document.querySelectorAll('.mhCek').forEach(x=>x.checked=this.checked)"></th><th>NIM</th><th>Nama</th><th>Prodi</th><th>Angkatan</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows||`<tr><td colspan="7"><i>${_mh.list.length?"Tidak ada yang cocok dengan saringan.":"Belum ada data mahasiswa. Klik + Tambah mahasiswa atau Impor Excel."}</i></td></tr>`}</tbody></table>
+    ${list.length>1500?`<p class="pg-sub">Menampilkan 1.500 pertama — persempit dengan saringan.</p>`:""}`;
+}
+function mhFormBaru(){
+  const box=document.getElementById("mhForm"); if(!box) return; const r=_profile.role;
+  box.innerHTML=`<div class="kartu a2-form"><h4 class="sec-judul">Tambah mahasiswa</h4>
+    <div class="a2-grid"><label>NIM<input id="mhNim" oninput="const a=mhAngNim(this.value); const g=document.getElementById('mhAng'); if(a&&g&&!g.dataset.ubah) g.value=a"></label>
+      <label>Nama lengkap<input id="mhNama"></label>
+      <label>Prodi${r==="admin_stem"?`<select id="mhProdi">${a2OpsiProdi(_mh.prodi||kerjaProdi()||"",false)}</select>`:`<input id="mhProdi" value="${esc(_mh.prodi||"")}" disabled>`}</label>
+      <label>Angkatan<input id="mhAng" type="number" placeholder="mis. 2024" oninput="this.dataset.ubah=1"></label>
+      <label>Status<select id="mhSt">${MH_STATUS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label></div>
+    <div class="kj-aksi"><button class="tbl tbl-utama" onclick="mhSimpanBaru()">Simpan</button><button class="tbl tbl-garis" onclick="document.getElementById('mhForm').innerHTML=''">Batal</button></div></div>`;
+}
+async function mhSimpanBaru(){
+  authErr(""); const nim=val("mhNim").trim(), nama=val("mhNama").trim(), pc=val("mhProdi"), ang=parseInt(val("mhAng"),10)||mhAngNim(nim);
+  if(!nim||!nama){ authErr("NIM dan nama wajib diisi."); return; }
+  const p=_mh.progs.find(x=>x.code===pc); if(!p){ authErr("Pilih prodi."); return; }
+  const {error}=await _sb.from("students").insert({nim,name:nama,program_id:p.id,cohort_year:ang||null,status:val("mhSt")||"aktif"});
+  if(error){ authErr(/duplicate|unique/i.test(error.message)?`NIM ${nim} sudah terdaftar.`:(a3Perlu18(error)?A3_PERLU18:error.message)); return; }
+  toast("Mahasiswa ditambahkan ✓"); document.getElementById("mhForm").innerHTML=""; await mhMuat();
+}
+async function mhUbah(id,kol,v){
+  const patch={}; patch[kol]=v; const {error}=await _sb.from("students").update(patch).eq("id",id);
+  if(error){ toast("Gagal: "+(a3Perlu18(error)?A3_PERLU18:error.message)); return; }
+  const s=_mh.list.find(x=>x.id===id); if(s) s[kol]=v; if(kol!=="name") mhRender(); toast("Tersimpan ✓");
+}
+async function mhStatusMassal(){
+  const ids=[...document.querySelectorAll(".mhCek:checked")].map(x=>x.value); if(!ids.length){ toast("Centang mahasiswa dahulu"); return; }
+  const st=val("mhStMassal"); const {error}=await _sb.from("students").update({status:st}).in("id",ids);
+  if(error){ authErr(a3Perlu18(error)?A3_PERLU18:error.message); return; }
+  _mh.list.forEach(s=>{ if(ids.indexOf(s.id)>=0) s.status=st; }); mhRender(); toast(`${ids.length} mahasiswa → ${MH_LABEL[st]} ✓`);
+}
+async function mhHapus(ids){
+  if(!ids.length){ toast("Centang mahasiswa dahulu"); return; }
+  if(!confirm(`Hapus ${ids.length} data mahasiswa? Untuk mahasiswa yang DO/cuti/keluar, sebaiknya ubah STATUS saja (data tetap tersimpan).`)) return;
+  const {error}=await _sb.from("students").delete().in("id",ids);
+  if(error){ authErr(error.message); return; } toast("Dihapus"); await mhMuat();
+}
+function mhEkspor(){
+  if(typeof XLSX==="undefined"){ toast("Pustaka Excel belum siap"); return; }
+  const aoa=[["NIM","Nama","Prodi","Angkatan","Status"]]; mhSaring().forEach(s=>aoa.push([s.nim,s.name,mhPc(s.program_id),s.cohort_year||"",MH_LABEL[s.status]||s.status]));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"Mahasiswa"); XLSX.writeFile(wb,`Mahasiswa_${_mh.prodi||"semua"}${_mh.ang?"_"+_mh.ang:""}.xlsx`);
+}
+function mhTemplat(){
+  if(typeof XLSX==="undefined"){ toast("Pustaka Excel belum siap"); return; }
+  const aoa=[["NIM","Nama","Prodi","Angkatan","Status"],["2401001","Contoh Mahasiswa",_mh.prodi||"DBT",2024,"Aktif"]];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"Mahasiswa"); XLSX.writeFile(wb,"Templat_impor_mahasiswa.xlsx");
+}
+async function mhImpor(input){
+  const rows=await a2BacaExcel(input); if(!rows) return; authErr("");
+  const ins=[], gagal=[], r=_profile.role;
+  rows.forEach((x,i)=>{ const nim=String(a2Kolom(x,"NIM")).trim(); if(!nim) return;
+    const pc=(r==="kaprodi"?_mh.prodi:String(a2Kolom(x,"Prodi")).trim().toUpperCase())||_mh.prodi; const p=_mh.progs.find(y=>y.code===pc);
+    if(!p){ gagal.push(`baris ${i+2} (${nim}): prodi "${pc||"-"}" tidak dikenal`); return; }
+    const st=mhStatusNorm(a2Kolom(x,"Status")); if(!st){ gagal.push(`baris ${i+2} (${nim}): status "${a2Kolom(x,"Status")}" tidak dikenal (Aktif/Cuti/DO/Keluar)`); return; }
+    const ang=parseInt(a2Kolom(x,"Angkatan"),10)||mhAngNim(nim);
+    ins.push({nim,name:String(a2Kolom(x,"Nama")).trim()||nim,program_id:p.id,cohort_year:ang||null,status:st}); });
+  if(!ins.length){ authErr("Tidak ada baris valid. Kolom: NIM, Nama, Prodi, Angkatan, Status.\n"+gagal.slice(0,10).join("\n")); return; }
+  if(!confirm(`Impor ${ins.length} mahasiswa? NIM yang sudah ada akan diperbarui (nama, angkatan, status).${gagal.length?` ${gagal.length} baris dilewati.`:""}`)) return;
+  for(let i=0;i<ins.length;i+=500){ const {error}=await _sb.from("students").upsert(ins.slice(i,i+500),{onConflict:"nim"});
+    if(error){ authErr(a3Perlu18(error)?A3_PERLU18:error.message); return; } }
+  await mhMuat(); if(gagal.length) authErr(`${gagal.length} baris dilewati:\n`+gagal.slice(0,10).join("\n"));
+  toast(`Impor selesai: ${ins.length} mahasiswa.`);
+}
+
+/* ================= PESERTA KELAS ================= */
+/* ctx = {classIds:[...], programId, cohort, judul} */
+async function pstData(ctx){
+  const out={auto:[],ulang:[],err:""};
+  if(ctx.cohort>0 && ctx.programId){
+    const {data,error}=await a3Semua(()=>_sb.from("students").select("id,nim,name,cohort_year,status").eq("program_id",ctx.programId).eq("cohort_year",ctx.cohort).eq("status","aktif").order("nim"));
+    if(error) out.err=a3Perlu18(error)?A3_PERLU18:error.message; out.auto=data||[];
+  }
+  if(ctx.classIds.length){
+    const {data,error}=await _sb.from("enrollments").select("class_id,student_id,students(id,nim,name,cohort_year,status)").in("class_id",ctx.classIds);
+    if(error&&!out.err) out.err=error.message;
+    const auto=new Set(out.auto.map(s=>s.id)), seen=new Set();
+    (data||[]).forEach(e=>{ const s=e.students; if(!s||seen.has(s.id)||auto.has(s.id)) return; seen.add(s.id); out.ulang.push(s); });
+    out.ulang.sort((a,b)=>String(a.nim).localeCompare(String(b.nim)));
+  }
+  return out;
+}
+async function pstKelasCtx(classId){
+  let kl=null;
+  try{ kl=(await _sb.from("classes").select("id,offering_id,cohort_year,curriculum_course_id,offerings(cohort_year),curriculum_courses(code,curricula(program_id),courses!curriculum_courses_course_id_fkey(name))").eq("id",classId).single()).data; }catch(e){}
+  if(!kl){ try{ kl=(await _sb.from("classes").select("id,offering_id,cohort_year,curriculum_course_id,curriculum_courses(code,curricula(program_id),courses!curriculum_courses_course_id_fkey(name))").eq("id",classId).single()).data; }catch(e){} }
+  if(!kl) return null;
+  const cc=kl.curriculum_courses||{}, oc=kl.offerings&&kl.offerings.cohort_year;
+  return {classIds:[kl.id], programId:(cc.curricula||{}).program_id, cohort:(oc>0?oc:kl.cohort_year)||0,
+    judul:`${cc.code||""} ${(cc.courses||{}).name||""}`.trim()};
+}
+let _pst=null;
+async function pstBuka(ctx){
+  _pst=ctx; a3Modal(`<div class="dash-load">Memuat peserta…</div>`); await pstRender();
+}
+async function pesertaKelas(classId){ const c=await pstKelasCtx(classId); if(!c){ toast("Kelas tidak ditemukan"); return; } await pstBuka(c); }
+async function pstRender(){
+  const ctx=_pst; if(!ctx) return; const d=await pstData(ctx); ctx.d=d;
+  const el=document.getElementById("a3ModalIsi"); if(!el) return;
+  const baris=(l,hapus)=>l.map(s=>`<tr><td><b>${esc(s.nim)}</b></td><td>${esc(s.name||"")}</td><td>${s.cohort_year||"-"}</td><td>${a3StatusLencana(s.status)}${s.status!=="aktif"?' <small>(tidak dihitung)</small>':""}</td>
+      ${hapus?`<td class="a2-aksi"><button class="tbl-hapus" title="Keluarkan dari daftar mengulang" onclick="pstHapus('${s.id}')">✕</button></td>`:""}</tr>`).join("");
+  el.innerHTML=`<h3 class="a3-judul">Peserta · ${esc(ctx.judul||"")}</h3>
+    <p class="pg-sub">${ctx.cohort>0?`Angkatan <b>${ctx.cohort}</b>: mahasiswa berstatus <b>Aktif</b> otomatis menjadi peserta. Yang cuti/DO/keluar tidak ikut.`:"MK ini belum dikaitkan ke angkatan tertentu, jadi tidak ada peserta otomatis. Tetapkan ulang di menu MK berjalan per angkatan, atau tambahkan mahasiswa manual."}</p>
+    ${d.err?`<div class="auth-galat" style="display:block">${esc(d.err)}</div>`:""}
+    <h4 class="sec-judul">Peserta otomatis (${d.auto.length})</h4>
+    <div class="a3-gulir"><table class="auth-tabel a2-tabel"><thead><tr><th>NIM</th><th>Nama</th><th>Angkatan</th><th>Status</th></tr></thead><tbody>${baris(d.auto,false)||`<tr><td colspan="4"><i>Belum ada mahasiswa aktif untuk angkatan ini. Isi di menu Mahasiswa.</i></td></tr>`}</tbody></table></div>
+    <h4 class="sec-judul">Mahasiswa mengulang / tambahan (${d.ulang.length})</h4>
+    ${ctx.classIds.length?`<div class="a2-filter"><input id="pstQ" placeholder="Cari NIM / nama mahasiswa prodi ini untuk ditambahkan…" oninput="clearTimeout(_pst.t); _pst.t=setTimeout(pstCari,300)"></div><div id="pstHasil"></div>`
+      :`<div class="auth-info" style="display:block">Tugaskan dosen untuk MK ini dulu (menu Penugasan dosen), baru mahasiswa mengulang bisa ditambahkan.</div>`}
+    <div class="a3-gulir"><table class="auth-tabel a2-tabel"><thead><tr><th>NIM</th><th>Nama</th><th>Angkatan</th><th>Status</th><th></th></tr></thead><tbody>${baris(d.ulang,true)||`<tr><td colspan="5"><i>Belum ada.</i></td></tr>`}</tbody></table></div>`;
+}
+async function pstCari(){
+  const q=(val("pstQ")||"").trim(), box=document.getElementById("pstHasil"); if(!box) return;
+  if(q.length<2){ box.innerHTML=""; return; }
+  const ada=new Set([...(_pst.d.auto||[]),...(_pst.d.ulang||[])].map(s=>s.id)), qq=q.replace(/[%,()]/g,"");
+  let l=[]; try{ let b=_sb.from("students").select("id,nim,name,cohort_year,status"); if(_pst.programId) b=b.eq("program_id",_pst.programId);
+    l=(await b.or(`nim.ilike.%${qq}%,name.ilike.%${qq}%`).order("nim").limit(20)).data||[]; }catch(e){}
+  l=l.filter(s=>!ada.has(s.id));
+  box.innerHTML=l.length?`<div class="pst-hasil">${l.map(s=>`<div class="pst-it"><span><b>${esc(s.nim)}</b> ${esc(s.name||"")} <small>· ${s.cohort_year||"-"}</small> ${a3StatusLencana(s.status)}</span>
+      ${s.status==="aktif"?`<button class="tbl tbl-utama" onclick="pstTambah('${s.id}')">+ Tambah</button>`:`<small>status ${MH_LABEL[s.status]||s.status}: tidak bisa ikut</small>`}</div>`).join("")}</div>`:`<p class="pg-sub">Tidak ditemukan (atau sudah menjadi peserta).</p>`;
+}
+async function pstTambah(sid){
+  const rows=_pst.classIds.map(c=>({class_id:c,student_id:sid,kind:"ulang"}));
+  let {error}=await _sb.from("enrollments").upsert(rows,{onConflict:"class_id,student_id",ignoreDuplicates:true});
+  if(error && /kind/.test(error.message||"")){ ({error}=await _sb.from("enrollments").upsert(rows.map(r=>({class_id:r.class_id,student_id:r.student_id})),{onConflict:"class_id,student_id",ignoreDuplicates:true})); }
+  if(error){ toast("Gagal: "+(/row-level|policy|permission/i.test(error.message)?"hanya dosen MK ini, Kaprodi, atau Admin yang boleh menambah.":error.message)); return; }
+  toast("Mahasiswa mengulang ditambahkan ✓"); await pstRender();
+}
+async function pstHapus(sid){
+  const {error}=await _sb.from("enrollments").delete().eq("student_id",sid).in("class_id",_pst.classIds);
+  if(error){ toast("Gagal: "+error.message); return; } toast("Dikeluarkan dari daftar"); await pstRender();
+}
+
+/* --- Portofolio: ambil peserta terdaftar --- */
+function pstKeS(list){
+  const ada=new Set((S.mahasiswa||[]).map(m=>String(m.nim||"").trim().toLowerCase())); let n=0;
+  list.forEach(s=>{ const k=String(s.nim||"").trim().toLowerCase(); if(!k||ada.has(k)) return; ada.add(k);
+    S.mahasiswa.push({nim:s.nim, nama:s.name||"", nilai:{}, perbaikan:"", nilaiPerbaikan:{}, tglPerbaikan:"", nilaiSoal:{}}); n++; });
+  return n;
+}
+async function pesertaSinkron(){
+  if(!_portfolioId||!_sb){ toast("Portofolio belum tersimpan di server."); return; }
+  let cid=null; try{ cid=((await _sb.from("portfolios").select("class_id").eq("id",_portfolioId).single()).data||{}).class_id; }catch(e){}
+  if(!cid){ toast("Portofolio ini belum terhubung ke MK yang ditugaskan (mulai dari Beranda dosen agar terhubung)."); return; }
+  const ctx=await pstKelasCtx(cid); if(!ctx){ toast("Kelas tidak ditemukan"); return; }
+  const d=await pstData(ctx); if(d.err){ toast(d.err); return; }
+  const n=pstKeS([...d.auto,...d.ulang.filter(s=>s.status==="aktif")]);
+  // peringatan: mahasiswa di daftar yang statusnya tidak aktif
+  let non=[]; const nims=(S.mahasiswa||[]).map(m=>String(m.nim||"").trim()).filter(Boolean);
+  if(nims.length){ try{ non=((await _sb.from("students").select("nim,status").in("nim",nims)).data||[]).filter(s=>s.status&&s.status!=="aktif"); }catch(e){} }
+  simpan(); render();
+  toast(`${n} peserta ditambahkan (total ${S.mahasiswa.length}).`+(non.length?` Perhatian: ${non.length} mahasiswa di daftar berstatus tidak aktif (${non.slice(0,5).map(s=>s.nim+" "+(MH_LABEL[s.status]||s.status)).join(", ")}).`:""));
+}
+(function(){ const asli=window.rancanganKeS; if(typeof asli!=="function") return;
+  window.rancanganKeS=async function(classId){ const r=await asli.apply(this,arguments);
+    try{ if(!S.mahasiswa||!S.mahasiswa.length){ const ctx=await pstKelasCtx(classId); if(ctx){ const d=await pstData(ctx); if(!d.err){ S.mahasiswa=S.mahasiswa||[]; const n=pstKeS([...d.auto,...d.ulang.filter(s=>s.status==="aktif")]); if(r&&typeof r==="object") r.mhs=n; } } } }catch(e){}
+    return r; }; })();
+
+/* ================= MK BERJALAN PER ANGKATAN ================= */
+_kw.ang=_kw.ang||"";
+function kwSemKe(termLabel,ang){
+  const t=(_kw.data&&_kw.data.terms||[]).find(x=>x.label===termLabel)||{};
+  const y=parseInt(String(t.academic_year||termLabel||"").match(/(20\d{2})/)?.[1]||"",10); if(!y||!ang) return null;
+  const sm=/genap/i.test(t.semester||termLabel)?2:(/ganjil/i.test(t.semester||termLabel)?1:null); if(!sm) return null;
+  const n=(y-ang)*2+sm; return n>0?n:null;
+}
+function kwKurUntuk(D,progId,ang){
+  const l=D.curs.filter(c=>c.program_id===progId && c.status!=="archived");
+  return l.find(c=>c.start_year && c.start_year<=ang && (!c.end_year||ang<=c.end_year)) || l.find(c=>c.status==="active") || l[0] || null;
+}
+async function layarKewajiban(){
+  if(!_profile || _profile.role!=="admin_stem"){ toast("Hanya Admin STEM"); return; }
+  if(_kw.prodi===null) _kw.prodi=kerjaProdi()||"";
+  bukaAuth(`<header class="pg-head"><div><h2>MK berjalan per angkatan</h2><p class="pg-sub">Pilih prodi, angkatan, dan semester, lalu centang MK dari kurikulum angkatan tersebut. Mahasiswa <b>aktif</b> angkatan itu otomatis menjadi peserta. Kewajiban RPS/Portofolio tercatat di sini.</p></div>
+      <div class="pg-act"><label class="tbl tbl-garis krk-impor">⇧ Impor Excel<input type="file" accept=".xlsx,.xls,.csv" onchange="kwImpor(this)" hidden></label><button class="tbl tbl-garis" onclick="kwEkspor()">⤓ Ekspor Excel</button></div></header>
+    <div class="pg-body" id="kwIsi"><div class="dash-load">Memuat…</div></div>`);
+  await kwMuat();
+}
+async function kwMuat(){
+  const D={progs:[],offs:[],ccs:[],terms:[],stat:[],curs:[],cls:[],mhs:{},angs:{},perlu18:false};
+  const offSel="id,term,academic_year,semester,is_running,requires_rps,requires_portfolio,curriculum_course_id,curriculum_courses(code,sks,semester,courses!curriculum_courses_course_id_fkey(code,name,program_id),curricula(name,status))";
+  try{ D.progs=(await _sb.from("programs").select("id,code,name").order("code")).data||[]; }catch(e){}
+  try{ let r=await _sb.from("offerings").select("cohort_year,"+offSel).order("term",{ascending:false});
+    if(r.error && a3Perlu18(r.error)){ D.perlu18=true; r=await _sb.from("offerings").select(offSel).order("term",{ascending:false}); }
+    D.offs=(r.data||[]).map(o=>Object.assign({cohort_year:0},o)); }catch(e){}
+  try{ D.stat=(await _sb.from("v_offering_status").select("offering_id,portfolio_status")).data||[]; }catch(e){}
+  try{ D.ccs=(await a3Semua(()=>_sb.from("curriculum_courses").select("id,code,sks,semester,curriculum_id,courses!curriculum_courses_course_id_fkey(code,name,program_id),curricula(name,status)").order("semester"))).data||[]; }catch(e){}
+  try{ D.curs=(await _sb.from("curricula").select("id,name,status,start_year,end_year,program_id").order("start_year")).data||[]; }catch(e){}
+  try{ D.terms=(await _sb.from("terms").select("id,label,academic_year,semester,is_open").order("label",{ascending:false})).data||[]; }catch(e){}
+  try{ D.cls=(await _sb.from("classes").select("id,offering_id")).data||[]; }catch(e){}
+  try{ const r=await a3Semua(()=>_sb.from("students").select("program_id,cohort_year,status"));
+    if(r.error && a3Perlu18(r.error)) D.perlu18=true;
+    (r.data||[]).forEach(s=>{ if(!s.cohort_year) return; const k=s.program_id+"|"+s.cohort_year; const m=D.mhs[k]||(D.mhs[k]={aktif:0,total:0}); m.total++; if((s.status||"aktif")==="aktif") m.aktif++;
+      (D.angs[s.program_id]=D.angs[s.program_id]||new Set()).add(s.cohort_year); }); }catch(e){}
+  _kw.data=D; if(!_kw.term){ const op=D.terms.find(t=>t.is_open); _kw.term=(op||D.terms[0]||{}).label||""; }
+  kwRender();
+}
+function kwAngOpsi(D,progId){
+  const s=new Set(); const now=new Date().getFullYear();
+  D.progs.forEach(p=>{ if(progId&&p.id!==progId) return; (D.angs[p.id]||new Set()).forEach(a=>s.add(a)); });
+  D.curs.forEach(c=>{ if(progId&&c.program_id!==progId) return; if(c.start_year){ const akhir=Math.min(c.end_year||now,now); for(let a=Math.max(c.start_year,akhir-7);a<=akhir;a++) s.add(a); } });
+  D.offs.forEach(o=>{ if(o.cohort_year>0) s.add(o.cohort_year); });
+  return [...s].sort((a,b)=>b-a);
+}
+function kwRender(){
+  const D=_kw.data; if(!D) return;
+  const rank=v=>({final:3,archived:3,submitted:2,draft:1,none:0})[v]||0, smap={};
+  D.stat.forEach(s=>{ const c=smap[s.offering_id]; if(!c||rank(s.portfolio_status)>rank(c.portfolio_status)) smap[s.offering_id]=s; });
+  const prog=D.progs.find(p=>p.code===_kw.prodi)||null, ang=parseInt(_kw.ang,10)||0;
+  const offs=D.offs.filter(o=>{ const cc=o.curriculum_courses||{}, co=cc.courses||{};
+    return (!prog||co.program_id===prog.id) && (!_kw.term||o.term===_kw.term) && (!ang||o.cohort_year===ang) && a2Cocok((cc.code||co.code||"")+" "+(co.name||""),_kw.q); });
+  const angs=kwAngOpsi(D,prog&&prog.id);
+  const tOpts=D.terms.map(t=>`<option ${t.label===_kw.term?"selected":""}>${esc(t.label)}</option>`).join("");
+  // panel tambah
+  let panel;
+  if(!prog||!ang) panel=`<div class="auth-info" style="display:block">Pilih <b>prodi</b> dan <b>angkatan</b> di atas untuk memilih MK dari kurikulum angkatan tersebut.</div>`;
+  else{
+    const cur=kwKurUntuk(D,prog.id,ang), n=kwSemKe(_kw.term,ang), mk=D.mhs[prog.id+"|"+ang]||{aktif:0,total:0};
+    const sudah=new Set(D.offs.filter(o=>o.term===_kw.term&&(o.cohort_year===ang)).map(o=>o.curriculum_course_id));
+    const ccs=cur? D.ccs.filter(cc=>cc.curriculum_id===cur.id && a2Cocok((cc.code||"")+" "+((cc.courses||{}).name||""),_kw.qd)) : [];
+    const grup={}; ccs.forEach(cc=>{ const k=cc.semester==null?"-":cc.semester; (grup[k]=grup[k]||[]).push(cc); });
+    const kunci=Object.keys(grup).sort((a,b)=>(a==="-")-(b==="-")||a-b);
+    const isi=kunci.map(k=>`<div class="kw-sem ${String(k)===String(n)?"cocok":""}"><div class="kw-sem-j">Semester ${k}${String(k)===String(n)?' <span class="lencana capai">sesuai semester ini</span>':""}</div>
+        <div class="tg-daftar kw-daftar">${grup[k].map(cc=>{ const co=cc.courses||{}, ada=sudah.has(cc.id);
+          return `<label class="tg-d ${ada?"sudah":""}"><input type="checkbox" class="kwPilih" data-sem="${k}" value="${cc.id}" ${ada?"disabled checked":(String(k)===String(n)?"checked":"")}>
+          <span><b>${esc(cc.code||co.code||"")}</b> ${esc(co.name||"")}<small>${cc.sks||"-"} SKS${ada?" · sudah berjalan":""}</small></span></label>`; }).join("")}</div></div>`).join("");
+    panel=`<div class="kw-info"><span>Kurikulum: <b>${esc(cur?cur.name:"(belum ada kurikulum untuk angkatan ini)")}</b></span>
+        <span>Angkatan ${ang} di ${esc(_kw.term||"-")} = <b>semester ${n||"?"}</b></span>
+        <span>Mahasiswa aktif angkatan ${ang}: <b>${mk.aktif}</b>${mk.total>mk.aktif?` <small>(${mk.total-mk.aktif} tidak aktif)</small>`:""}</span></div>
+      <div class="a2-filter"><input placeholder="Cari MK…" value="${esc(_kw.qd)}" oninput="_kw.qd=this.value; clearTimeout(_kw.t); _kw.t=setTimeout(()=>{kwRender(); const i=document.querySelector('.kw-tambah .a2-filter input'); if(i){i.focus(); i.setSelectionRange(_kw.qd.length,_kw.qd.length);}},250)">
+        ${n?`<button class="tbl tbl-garis" onclick="document.querySelectorAll('.kwPilih:not(:disabled)').forEach(x=>x.checked=x.dataset.sem==='${n}')">Hanya semester ${n}</button>`:""}
+        <button class="tbl tbl-garis" onclick="document.querySelectorAll('.kwPilih:not(:disabled)').forEach(x=>x.checked=true)">Pilih semua</button>
+        <button class="tbl tbl-garis" onclick="document.querySelectorAll('.kwPilih:not(:disabled)').forEach(x=>x.checked=false)">Kosongkan</button>
+        <label><input type="checkbox" id="kwRps" checked> Wajib RPS</label><label><input type="checkbox" id="kwPf" checked> Wajib Portofolio</label></div>
+      ${isi||"<i>Kurikulum ini belum punya mata kuliah.</i>"}
+      <button class="tbl tbl-utama" onclick="kwTambah()">Tetapkan MK terpilih untuk angkatan ${ang}</button>`;
+  }
+  const rows=offs.map(o=>{ const cc=o.curriculum_courses||{}, co=cc.courses||{}; const st=smap[o.id], ok=!!(st&&["final","submitted","archived"].indexOf(st.portfolio_status)>=0);
+    const m=o.cohort_year>0?(D.mhs[co.program_id+"|"+o.cohort_year]||{aktif:0}):null;
+    return `<tr><td><input type="checkbox" class="kwCek" value="${o.id}"></td><td>${esc(kwPc(D,co.program_id))}</td><td>${o.cohort_year>0?`<b>${o.cohort_year}</b>`:'<span class="sel-sub">semua</span>'}</td>
+      <td><b>${esc(cc.code||co.code||"")}</b></td><td>${esc(co.name||"")}</td><td>${esc(o.term||"")}</td>
+      <td><button class="tbl tbl-garis kw-pst" onclick="kwPeserta('${o.id}')">${m?m.aktif:"–"} peserta</button></td>
+      <td>${[o.requires_rps?"RPS":"",o.requires_portfolio?"Portofolio":""].filter(Boolean).join(" + ")||"—"}</td>
+      <td>${ok?'<span class="lencana capai">Terkumpul</span>':'<span class="lencana gagal">Belum</span>'}</td>
+      <td class="a2-aksi"><button class="tbl-hapus" title="Hapus" onclick="kwHapus(['${o.id}'])">✕</button></td></tr>`; }).join("");
+  const box=document.getElementById("kwIsi"); if(!box) return;
+  box.innerHTML=`<div id="authErr" class="auth-galat"></div>${D.perlu18?`<div class="auth-galat" style="display:block">${A3_PERLU18}</div>`:""}
+    <div class="a2-filter"><label>Prodi <select onchange="_kw.prodi=this.value; kwRender()">${a2OpsiProdi(_kw.prodi,true)}</select></label>
+      <label>Angkatan <select onchange="_kw.ang=this.value; kwRender()"><option value="">Semua angkatan</option>${angs.map(a=>`<option ${String(a)===String(_kw.ang)?"selected":""}>${a}</option>`).join("")}</select></label>
+      <label>Semester <select onchange="_kw.term=this.value; kwRender()">${tOpts||"<option>(belum ada term)</option>"}</select></label></div>
+    <details class="kartu kw-tambah" ${_kw.buka?"open":""} ontoggle="_kw.buka=this.open"><summary><b>+ Tetapkan MK berjalan${prog&&ang?` · ${esc(prog.code)} angkatan ${ang}`:""} · ${esc(_kw.term||"-")}</b> <span class="sel-sub">(centang banyak sekaligus)</span></summary>
+      <div>${panel}</div></details>
+    <div class="a2-filter"><input placeholder="Cari di daftar MK berjalan…" value="${esc(_kw.q)}" oninput="_kw.q=this.value; clearTimeout(_kw.t2); _kw.t2=setTimeout(()=>{kwRender(); const i=document.getElementById('kwQ'); if(i){i.focus(); i.setSelectionRange(_kw.q.length,_kw.q.length);}},250)" id="kwQ">
+      <button class="tbl tbl-garis" onclick="kwHapus([...document.querySelectorAll('.kwCek:checked')].map(x=>x.value))">Hapus yang dicentang</button><span class="a2-jml">${offs.length} MK berjalan</span></div>
+    <table class="auth-tabel a2-tabel"><thead><tr><th style="width:34px"><input type="checkbox" onchange="document.querySelectorAll('.kwCek').forEach(x=>x.checked=this.checked)"></th><th>Prodi</th><th>Angkatan</th><th>Kode</th><th>Mata kuliah</th><th>Semester</th><th>Peserta</th><th>Wajib</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows||`<tr><td colspan="10"><i>Belum ada MK berjalan untuk saringan ini.</i></td></tr>`}</tbody></table>`;
+}
+function kwBaris(ccId,t,ang,rps,pf){ return {curriculum_course_id:ccId,term_id:t.id,term:t.label,academic_year:t.academic_year||"",semester:t.semester||"",cohort_year:ang||0,is_running:true,requires_rps:rps,requires_portfolio:pf}; }
+async function kwTambah(){
+  const ids=[...document.querySelectorAll(".kwPilih:checked:not(:disabled)")].map(x=>x.value);
+  if(!ids.length){ toast("Centang minimal satu MK"); return; }
+  const ang=parseInt(_kw.ang,10)||0; if(!ang){ toast("Pilih angkatan dahulu"); return; }
+  const t=_kw.data.terms.find(x=>x.label===_kw.term); if(!t){ toast("Pilih semester dahulu"); return; }
+  const rps=!!(document.getElementById("kwRps")||{}).checked, pf=!!(document.getElementById("kwPf")||{}).checked;
+  const {error}=await _sb.from("offerings").upsert(ids.map(id=>kwBaris(id,t,ang,rps,pf)),{onConflict:"curriculum_course_id,term,cohort_year",ignoreDuplicates:true});
+  if(error){ authErr(a3Perlu18(error)||/constraint|conflict/i.test(error.message)?A3_PERLU18:error.message); return; }
+  toast(`${ids.length} MK ditetapkan untuk angkatan ${ang} ✓`); await kwMuat();
+}
+async function kwPeserta(offId){
+  const D=_kw.data, o=D.offs.find(x=>x.id===offId); if(!o) return; const cc=o.curriculum_courses||{}, co=cc.courses||{};
+  await pstBuka({classIds:D.cls.filter(c=>c.offering_id===offId).map(c=>c.id), programId:co.program_id, cohort:o.cohort_year||0,
+    judul:`${cc.code||co.code||""} ${co.name||""} · ${o.term||""}${o.cohort_year>0?" · angkatan "+o.cohort_year:""}`});
+}
+function kwEkspor(){
+  if(typeof XLSX==="undefined"||!_kw.data){ toast("Belum siap"); return; }
+  const D=_kw.data, ang=parseInt(_kw.ang,10)||0, aoa=[["Prodi","Angkatan","Kode","Mata kuliah","Kurikulum","Semester","Wajib RPS","Wajib Portofolio"]];
+  D.offs.filter(o=>{ const co=(o.curriculum_courses||{}).courses||{}; return (!_kw.prodi||kwPc(D,co.program_id)===_kw.prodi)&&(!_kw.term||o.term===_kw.term)&&(!ang||o.cohort_year===ang); })
+    .forEach(o=>{ const cc=o.curriculum_courses||{}, co=cc.courses||{}; aoa.push([kwPc(D,co.program_id),o.cohort_year||"",cc.code||co.code||"",co.name||"",(cc.curricula||{}).name||"",o.term,o.requires_rps?"ya":"tidak",o.requires_portfolio?"ya":"tidak"]); });
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"MK berjalan");
+  XLSX.writeFile(wb,`MK_berjalan_${_kw.prodi||"semua"}${ang?"_"+ang:""}_${(_kw.term||"").replace(/\W+/g,"_")}.xlsx`);
+}
+async function kwImpor(input){
+  const rows=await a2BacaExcel(input); if(!rows||!_kw.data) return;
+  const D=_kw.data, ins=[], gagal=[], kunci=new Set();
+  rows.forEach((r,i)=>{ const pc=String(a2Kolom(r,"Prodi")).trim().toUpperCase(), kode=String(a2Kolom(r,"Kode")).trim(), tl=String(a2Kolom(r,"Semester")||_kw.term).trim();
+    const ang=parseInt(a2Kolom(r,"Angkatan"),10)||0;
+    if(!kode) return; const t=D.terms.find(x=>x.label===tl); if(!t){ gagal.push(`baris ${i+2}: semester "${tl}" tidak ada`); return; }
+    const cands=D.ccs.filter(cc=>{ const co=cc.courses||{}; return (cc.code||co.code||"")===kode && (!pc||kwPc(D,co.program_id)===pc); });
+    let cc=null; if(ang&&cands.length){ const pid=(cands[0].courses||{}).program_id, cur=kwKurUntuk(D,pid,ang); cc=cands.find(c=>cur&&c.curriculum_id===cur.id); }
+    cc=cc||cands.find(c=>c.curricula&&c.curricula.status==="active")||cands[0];
+    if(!cc){ gagal.push(`baris ${i+2}: kode ${kode}${pc?" ("+pc+")":""} tidak ditemukan`); return; }
+    const k=cc.id+"|"+t.label+"|"+ang; if(kunci.has(k)) return; kunci.add(k);
+    ins.push(kwBaris(cc.id,t,ang,a2Bool(a2Kolom(r,"Wajib RPS"),true),a2Bool(a2Kolom(r,"Wajib Portofolio"),true))); });
+  if(!ins.length){ authErr("Tidak ada baris valid.\n"+gagal.slice(0,10).join("\n")); return; }
+  if(!confirm(`Tetapkan ${ins.length} MK berjalan dari Excel?${gagal.length?` (${gagal.length} baris dilewati)`:""}`)) return;
+  const {error}=await _sb.from("offerings").upsert(ins,{onConflict:"curriculum_course_id,term,cohort_year",ignoreDuplicates:true});
+  if(error){ authErr(a3Perlu18(error)||/constraint|conflict/i.test(error.message)?A3_PERLU18:error.message); return; }
+  await kwMuat(); if(gagal.length) authErr(`${gagal.length} baris dilewati:\n`+gagal.slice(0,10).join("\n"));
+  toast(`Impor selesai: ${ins.length} MK berjalan.`);
+}
+
+/* ================= MENU ================= */
+function shellMenu(role){
+  const M=[], S_=t=>M.push(["§",t]);
+  if(role==="dosen"){ M.push(["beranda","Beranda","layarDashboardDosen()","beranda"]); S_("Pelaksanaan");
+    M.push(["folder","Portofolio & RPS saya","layarPortofolio()","portofolio"]); S_("Evaluasi");
+    M.push(["arsip","Arsip semester","lihatArsip()","arsip"]); return M; }
+  if(role==="admin_stem"||role==="upm") M.push(["beranda","Dashboard STEM","layarDashboard()","dashboard"]);
+  if(role==="admin_stem"||role==="kaprodi"){ S_("Penetapan");
+    M.push(["buku","Kurikulum OBE","layarKurikulum()","kurikulum"]);
+    if(role==="admin_stem") M.push(["kalender","MK berjalan","layarKewajiban()","kewajiban"]);
+    M.push(["tugas","Penugasan dosen","layarPenugasan()","penugasan"]); }
+  S_("Pelaksanaan");
+  if(role==="admin_stem"||role==="kaprodi") M.push(["orang","Mahasiswa","layarMahasiswa()","mahasiswa"]);
+  M.push(["folder", role==="upm"?"Portofolio (baca)":role==="kaprodi"?"Portofolio & RPS prodi":"Portofolio & RPS","layarPortofolio()","portofolio"]);
+  S_("Evaluasi & Peningkatan");
+  M.push(["grafik","Laporan & capaian","layarLaporan()","laporan"],["siklus","Siklus PPEPP","layarPPEPP()","ppepp"],["arsip","Arsip semester","lihatArsip()","arsip"]);
+  if(role==="admin_stem"){ S_("Pengaturan"); M.push(["orang","Manajemen pengguna","layarManajemenUser()","pengguna"]); }
+  return M;
+}
+(function(){ const asli=window.layarMahasiswa; window.layarMahasiswa=function(){ _navAktif="mahasiswa"; return asli.apply(this,arguments); }; })();
 
 /* ---------- Mulai ---------- */
 const elTahun = document.getElementById("tahunKredit");

@@ -3955,7 +3955,7 @@ function lapOlah(rows){
         return {nim:String(m.nim||"").trim(), nama:(m.nama||"").trim(), na, huruf:huruf(na), cpl};
       });
       out.push({kode:id.kode||"", nama:id.mk||"(tanpa nama)", sks:angka(id.sks)||0,
-                tahun:id.tahun||"", semester:id.semester||"", kelas:id.kelas||"",
+                tahun:id.tahun||"", semester:id.semester||"", kelas:id.kelas||"", fak:id.fakultas||"", univ:id.universitas||"", jenjang:id.jenjang||"",
                 batas:angka(S.evaluasi&&S.evaluasi.batasCapaian)||70, cplDefs, mhs});
     });
   } finally { S=bak; }
@@ -4027,12 +4027,14 @@ function lapTranskrip(){
   _lap.mk.forEach(k=>{ k.mhs.forEach(m=>{ if(!m.nim) return;
     if(!stu[m.nim]) stu[m.nim]={nim:m.nim,nama:m.nama,angkatan:lapAngkatan(m.nim),mk:[],cplSum:{}};
     if(m.nama && !stu[m.nim].nama) stu[m.nim].nama=m.nama;
-    stu[m.nim].mk.push({kode:k.kode,nama:k.nama,sks:k.sks,na:m.na,huruf:m.huruf});
+    stu[m.nim].mk.push({kode:k.kode,nama:k.nama,sks:k.sks,na:m.na,huruf:m.huruf,tahun:k.tahun,semester:k.semester});
     Object.keys(m.cpl).forEach(code=>{ const c=stu[m.nim].cplSum; if(!c[code]) c[code]={sum:0,n:0}; c[code].sum+=m.cpl[code]; c[code].n++; });
   }); });
   return Object.values(stu).map(s=>{
     let tsks=0,tmutu=0; s.mk.forEach(x=>{ tsks+=x.sks; tmutu+=(LAP_MUTU[x.huruf]||0)*x.sks; });
     s.ipk= tsks? tmutu/tsks : 0; s.totalSks=tsks;
+    const smt=v=>/genap/i.test(v)?2:/pendek/i.test(v)?3:1;
+    s.mk.sort((a,b)=> String(a.tahun).localeCompare(String(b.tahun)) || smt(a.semester)-smt(b.semester) || String(a.kode).localeCompare(String(b.kode),undefined,{numeric:true}));
     s.cpl=Object.keys(s.cplSum).map(code=>({code, rata:s.cplSum[code].n? s.cplSum[code].sum/s.cplSum[code].n:null}));
     return s;
   }).sort((a,b)=> a.angkatan===b.angkatan? a.nim.localeCompare(b.nim,undefined,{numeric:true}) : a.angkatan.localeCompare(b.angkatan));
@@ -4048,7 +4050,7 @@ function lapRender(){
   const body = _lap.tab==="cpl"? lapViewCPL() : _lap.tab==="angkatan"? lapViewAngkatan() : lapViewTranskrip();
   const html=`<div class="krk-bar">
       <div class="krk-tabs">${tab("cpl","Rekap CPL prodi")}${tab("angkatan","CPL per angkatan")}${tab("transkrip","Transkrip mahasiswa")}</div>
-      <div class="krk-aksi"><button class="tbl tbl-garis" onclick="lapExport()">⤓ Ekspor Excel</button></div>
+      <div class="krk-aksi">${_lap.tab==="transkrip"?`<button class="tbl tbl-utama" onclick="trPDFSemua()">⤓ PDF semua transkrip</button>`:`<button class="tbl tbl-utama" onclick="lapCPLPDF()">⤓ PDF laporan CPL</button>`}<button class="tbl tbl-garis" onclick="lapExport()">⤓ Ekspor Excel</button></div>
     </div>
     ${_lap.mk.length? body : '<div class="auth-info" style="display:block">Belum ada portofolio untuk prodi ini. Minta dosen mengisi & menyimpan portofolio, lalu buka laporan lagi.</div>'}`;
   const box=document.getElementById("lapIsi"); if(box) box.innerHTML=html;
@@ -4083,41 +4085,31 @@ function lapViewAngkatan(){
   return `<div class="lap-ket">Rata-rata capaian CPL per angkatan (dari NIM). Warna: hijau ≥70, kuning 55–69, merah &lt;55. Arahkan kursor ke sel untuk detail.</div>
     <div class="lap-scroll"><table class="tbl-data lap-matriks"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-function lapViewTranskrip(){
-  const stu=lapTranskrip();
-  const q=_lap.q.trim().toLowerCase();
-  const list=q? stu.filter(s=> (s.nim+" "+s.nama).toLowerCase().includes(q)) : stu;
-  const cards=list.map(s=>{
+function lapKartuMhs(list){
+  return list.map(s=>{
     const mkRows=s.mk.map(x=>`<tr><td>${esc(x.kode||"")}</td><td>${esc(x.nama)}</td><td style="text-align:center">${x.sks}</td>
         <td style="text-align:right"><b>${x.na.toFixed(1)}</b></td><td style="text-align:center"><span class="kode-tag">${x.huruf}</span></td></tr>`).join("");
     const cpl=s.cpl.filter(c=>c.rata!=null).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}))
       .map(c=>`<span class="lap-pil"><b>${esc(c.code)}</b> ${c.rata.toFixed(0)}</span>`).join("");
     return `<details class="lap-mhs"><summary><span class="lap-mhs-nim">${esc(s.nim)}</span> <span class="lap-mhs-nama">${esc(s.nama||"(tanpa nama)")}</span>
-        <span class="lap-mhs-meta">Angk. ${esc(s.angkatan)} · ${s.totalSks} SKS · IPK ${s.ipk.toFixed(2)}</span></summary>
+        <span class="lap-mhs-meta">Angk. ${esc(s.angkatan)} · ${s.totalSks} SKS · IPK ${s.ipk.toFixed(2)}</span>
+        <button class="tbl tbl-garis lap-pdf" onclick="event.preventDefault(); event.stopPropagation(); trPDF('${esc(s.nim)}')">⤓ PDF</button></summary>
       <div class="lap-mhs-isi">
         <table class="tbl-data lap-tabel"><thead><tr><th>Kode</th><th>Mata kuliah</th><th style="text-align:center">SKS</th><th style="text-align:right">Nilai</th><th style="text-align:center">Huruf</th></tr></thead>
           <tbody>${mkRows}</tbody></table>
         <div class="lap-cpl-lampiran"><div class="lap-cpl-judul">Lampiran capaian CPL mahasiswa</div><div class="lap-pils">${cpl||'<i style="color:var(--tinta-2)">—</i>'}</div></div>
       </div></details>`; }).join("");
-  return `<div class="lap-ket">Transkrip tiap mahasiswa: nilai per mata kuliah (gabungan semua portofolio prodi) beserta lampiran hasil pengukuran CPL. IPK dari bobot mutu × SKS.</div>
+}
+function lapSaring(){ const stu=lapTranskrip(); const q=_lap.q.trim().toLowerCase();
+  return q? stu.filter(s=>(s.nim+" "+s.nama).toLowerCase().includes(q)) : stu; }
+function lapViewTranskrip(){
+  const cards=lapKartuMhs(lapSaring());
+  return `<div class="lap-ket">Transkrip tiap mahasiswa: nilai per mata kuliah (gabungan semua portofolio prodi) beserta lampiran hasil pengukuran CPL. IPK dari bobot mutu × SKS. Tombol <b>PDF</b> mengunduh transkrip resmi (halaman 1 nilai, halaman 2 capaian CPL).</div>
     <input class="lap-cari" placeholder="Cari NIM atau nama…" value="${esc(_lap.q)}" oninput="_lap.q=this.value; lapRenderList()">
     <div id="lapList" class="lap-daftar">${cards||'<i style="color:var(--tinta-2)">Tidak ada mahasiswa cocok.</i>'}</div>`;
 }
 function lapRenderList(){
-  const stu=lapTranskrip(); const q=_lap.q.trim().toLowerCase();
-  const list=q? stu.filter(s=>(s.nim+" "+s.nama).toLowerCase().includes(q)):stu;
-  const cards=list.map(s=>{
-    const mkRows=s.mk.map(x=>`<tr><td>${esc(x.kode||"")}</td><td>${esc(x.nama)}</td><td style="text-align:center">${x.sks}</td>
-        <td style="text-align:right"><b>${x.na.toFixed(1)}</b></td><td style="text-align:center"><span class="kode-tag">${x.huruf}</span></td></tr>`).join("");
-    const cpl=s.cpl.filter(c=>c.rata!=null).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}))
-      .map(c=>`<span class="lap-pil"><b>${esc(c.code)}</b> ${c.rata.toFixed(0)}</span>`).join("");
-    return `<details class="lap-mhs"><summary><span class="lap-mhs-nim">${esc(s.nim)}</span> <span class="lap-mhs-nama">${esc(s.nama||"(tanpa nama)")}</span>
-        <span class="lap-mhs-meta">Angk. ${esc(s.angkatan)} · ${s.totalSks} SKS · IPK ${s.ipk.toFixed(2)}</span></summary>
-      <div class="lap-mhs-isi">
-        <table class="tbl-data lap-tabel"><thead><tr><th>Kode</th><th>Mata kuliah</th><th style="text-align:center">SKS</th><th style="text-align:right">Nilai</th><th style="text-align:center">Huruf</th></tr></thead>
-          <tbody>${mkRows}</tbody></table>
-        <div class="lap-cpl-lampiran"><div class="lap-cpl-judul">Lampiran capaian CPL mahasiswa</div><div class="lap-pils">${cpl||'<i style="color:var(--tinta-2)">—</i>'}</div></div>
-      </div></details>`; }).join("");
+  const cards=lapKartuMhs(lapSaring());
   const box=document.getElementById("lapList"); if(box) box.innerHTML=cards||'<i style="color:var(--tinta-2)">Tidak ada mahasiswa cocok.</i>';
 }
 
@@ -4127,8 +4119,8 @@ function lapExport(){
   const wb=XLSX.utils.book_new();
   const rek=lapRekapCPL();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(
-    [["Kode CPL","Kategori","Deskripsi","Rata-rata capaian","% tercapai","Jumlah nilai"]].concat(
-      rek.map(x=>[x.code,x.cat,x.desc,x.rata==null?"":Number(x.rata.toFixed(2)),Number(x.pct.toFixed(1)),x.n]))), "Rekap CPL");
+    [["Kode CPL","Deskripsi","Rata-rata capaian","% tercapai","Jumlah nilai"]].concat(
+      rek.map(x=>[x.code,x.desc,x.rata==null?"":Number(x.rata.toFixed(2)),Number(x.pct.toFixed(1)),x.n]))), "Rekap CPL");
   const {years,codes,ang}=lapPerAngkatan();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(
     [["Angkatan"].concat(codes)].concat(years.map(y=>[y].concat(codes.map(c=>{ const o=ang[y][c]; return o&&o.n? Number((o.sum/o.n).toFixed(2)):""; }))))), "CPL per Angkatan");
@@ -4609,12 +4601,18 @@ async function krkMuat(){
     if(q.error){ if(box()) box().innerHTML='<div class="auth-galat" style="display:block">Gagal memuat mata kuliah: '+esc(q.error.message)+'</div>'; return; }
     ccs=q.data||[]; }
   _krk.cpl=qc.data; _krk.mk=ccs;
+  try{ _krk.bk=(await _sb.from("bahan_kajian").select("id,code,description").eq("curriculum_id",cur.id).order("code")).data||[]; }catch(e){ _krk.bk=[]; }
   krkRender(cur,prog);
 }
 const KRK_STATUS={draft:"Draf",active:"Aktif",archived:"Arsip"};
 function krkRender(cur,prog){
   const ed=_profile.role==="admin_stem"||_profile.role==="kaprodi", dis=ed?"":"disabled";
-  const totSks=_krk.mk.reduce((a,c)=>a+(c.sks||0),0), tabMK=_krk.tab!=="cpl";
+  const totSks=_krk.mk.reduce((a,c)=>a+(c.sks||0),0), tab=_krk.tab||"mk", tabMK=tab==="mk";
+  const bk=_krk.bk||[];
+  const bkPilih=(c)=>{ const v=String(c.category||"").trim(); const ada=bk.some(b=>b.description===v);
+    return `<select class="krk-bk" ${dis} onchange="krkUpd('${c.id}','category',this.value)" title="${esc(v)}">
+      <option value="">— pilih BK —</option>${bk.map(b=>`<option value="${esc(b.description)}" ${b.description===v?"selected":""}>${esc(b.code)} · ${esc(b.description)}</option>`).join("")}
+      ${v&&!ada?`<option value="${esc(v)}" selected>${esc(v)} (belum di daftar BK)</option>`:""}</select>`; };
   const kurChips=_krk.list.map(k=>`<button class="kj-kur ${k.id===cur.id?"aktif":""}" onclick="kerjaGantiKur('${k.id}')">
       <b>${esc(k.name)}</b><small>${k.start_year?`Angkatan ${k.start_year}${k.end_year?"–"+k.end_year:" dst."}`:"Angkatan belum diatur"}</small>
       <span class="lencana ${k.status==="active"?"capai":"netral"}">${KRK_STATUS[k.status]||k.status}</span></button>`).join("");
@@ -4624,7 +4622,7 @@ function krkRender(cur,prog){
       <td style="width:120px"><input value="${esc(c.code||co.code||'')}" ${dis} onchange="krkUpd('${c.id}','code',this.value)"></td>
       <td><input value="${esc(co.name||'')}" ${dis} onchange="krkUpdNama('${c.course_id}',this.value)"></td>
       <td style="width:70px"><input value="${esc(c.sks==null?'':c.sks)}" ${dis} onchange="krkUpd('${c.id}','sks',this.value)" inputmode="numeric" style="width:54px"></td>
-      <td style="width:160px"><input value="${esc(c.category||'')}" ${dis} onchange="krkUpd('${c.id}','category',this.value)"></td>
+      <td class="krk-bk-sel">${bkPilih(c)}</td>
       <td style="width:150px"><button class="tbl ${rr?'tbl-garis':'tbl-utama'} rc-btn" onclick="krkDetail('${c.id}')">${rr?rr+' CPMK · ubah':'Isi CPMK'}</button></td>
       ${ed?`<td style="width:36px;text-align:right"><button class="tbl-hapus" title="Hapus" onclick="krkDelMK('${c.id}')">✕</button></td>`:""}
     </tr>`; }).join("");
@@ -4648,7 +4646,8 @@ function krkRender(cur,prog){
     <div class="krk-bar">
       <div class="krk-tabs">
         <button class="krk-tab ${tabMK?'aktif':''}" onclick="krkTab('mk')">Mata Kuliah (${_krk.mk.length})</button>
-        <button class="krk-tab ${!tabMK?'aktif':''}" onclick="krkTab('cpl')">CPL (${_krk.cpl.length})</button>
+        <button class="krk-tab ${tab==="cpl"?'aktif':''}" onclick="krkTab('cpl')">CPL (${_krk.cpl.length})</button>
+        <button class="krk-tab ${tab==="bk"?'aktif':''}" onclick="krkTab('bk')">Bahan Kajian (${bk.length})</button>
       </div>
       <div class="krk-aksi">
         <button class="tbl tbl-garis" onclick="krkExport()">⇩ Ekspor Excel</button>
@@ -4656,25 +4655,74 @@ function krkRender(cur,prog){
       </div>
     </div>
     <div ${tabMK?'':'style="display:none"'} id="krkMK">
-      <table class="auth-tabel krk-tabel"><thead><tr><th>Sem</th><th>Kode</th><th>Nama mata kuliah</th><th>SKS</th><th>Kategori / BK</th><th>Rancangan OBE</th>${ed?'<th></th>':''}</tr></thead>
+      <table class="auth-tabel krk-tabel"><thead><tr><th>Sem</th><th>Kode</th><th>Nama mata kuliah</th><th>SKS</th><th>Bahan kajian / kategori</th><th>Rancangan OBE</th>${ed?'<th></th>':''}</tr></thead>
         <tbody>${mkRows||`<tr><td colspan="${ed?7:6}"><i style="color:var(--tinta-2)">Belum ada mata kuliah.</i></td></tr>`}</tbody>
         <tfoot><tr><td colspan="3" style="text-align:right;font-weight:700">Total SKS</td><td style="font-weight:700">${totSks}</td><td colspan="${ed?3:2}"></td></tr></tfoot>
       </table>
       ${ed?`<button class="auth-btn" style="margin-top:8px" onclick="krkAddMK()">+ Tambah mata kuliah</button>`:""}
     </div>
-    <div ${!tabMK?'':'style="display:none"'} id="krkCPL">
+    <div ${tab==="cpl"?'':'style="display:none"'} id="krkCPL">
       <p class="pg-sub" style="margin-bottom:10px">Capaian Pembelajaran Lulusan untuk <b>${esc(cur.name)}</b>. Kode & deskripsi bisa diubah langsung; perubahan tersimpan otomatis.</p>
       <table class="auth-tabel krk-tabel"><thead><tr><th>Kode</th><th>Deskripsi</th>${ed?'<th></th>':''}</tr></thead>
         <tbody>${cplRows||`<tr><td colspan="${ed?3:2}"><i style="color:var(--tinta-2)">Belum ada CPL.</i></td></tr>`}</tbody>
       </table>
       ${ed?`<button class="auth-btn" style="margin-top:8px" onclick="krkAddCPL()">+ Tambah CPL</button>`:""}
+    </div>
+    <div ${tab==="bk"?'':'style="display:none"'} id="krkBK">
+      <p class="pg-sub" style="margin-bottom:10px">Daftar bahan kajian / kategori untuk <b>${esc(cur.name)}</b>. Daftar ini muncul sebagai pilihan di kolom "Bahan kajian / kategori" tiap mata kuliah. Mengganti nama BK ikut memperbarui MK yang memakainya.</p>
+      <table class="auth-tabel krk-tabel"><thead><tr><th>Kode</th><th>Nama bahan kajian</th><th>Jumlah MK</th>${ed?'<th></th>':''}</tr></thead>
+        <tbody>${bk.map(b=>{ const n=_krk.mk.filter(c=>String(c.category||"").trim()===b.description).length;
+          return `<tr><td style="width:120px"><input value="${esc(b.code)}" ${dis} onchange="krkUpdBK('${b.id}','code',this.value)" style="font-weight:700"></td>
+            <td><input value="${esc(b.description)}" ${dis} onchange="krkUpdBK('${b.id}','description',this.value)"></td>
+            <td style="width:100px;text-align:center">${n}</td>
+            ${ed?`<td style="width:36px;text-align:right"><button class="tbl-hapus" title="Hapus" onclick="krkDelBK('${b.id}')">✕</button></td>`:""}</tr>`; }).join("")
+          ||`<tr><td colspan="${ed?4:3}"><i style="color:var(--tinta-2)">Belum ada bahan kajian.</i></td></tr>`}</tbody>
+      </table>
+      ${ed?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="auth-btn" style="width:auto" onclick="krkAddBK()">+ Tambah bahan kajian</button>
+        ${_krk.mk.some(c=>c.category&&!bk.some(b=>b.description===String(c.category).trim()))?`<button class="tbl tbl-garis" onclick="krkBKdariMK()">Ambil dari kategori MK yang sudah ada</button>`:""}</div>`:""}
     </div>`;
   const box=document.getElementById("krkIsi"); if(box) box.innerHTML=html;
   const sub=document.getElementById("krkSub"); if(sub) sub.textContent=`${prog.name||''} · ${kerjaLabelKur(cur)} · ${_krk.mk.length} MK (${totSks} SKS), ${_krk.cpl.length} CPL. ${ed?'Perubahan tersimpan otomatis.':'Mode baca.'}`;
 }
-function krkTab(t){ _krk.tab=t; const mk=document.getElementById("krkMK"),cp=document.getElementById("krkCPL");
-  if(mk) mk.style.display=(t==="mk")?"":"none"; if(cp) cp.style.display=(t==="cpl")?"":"none";
-  document.querySelectorAll(".krk-tab").forEach((b,i)=>b.classList.toggle("aktif",(i===0)===(t==="mk"))); }
+function krkTab(t){ _krk.tab=t; const ids={mk:"krkMK",cpl:"krkCPL",bk:"krkBK"};
+  Object.keys(ids).forEach(k=>{ const el=document.getElementById(ids[k]); if(el) el.style.display=(k===t)?"":"none"; });
+  document.querySelectorAll(".krk-tab").forEach((b,i)=>b.classList.toggle("aktif",["mk","cpl","bk"][i]===t)); }
+/* ---------- Bahan kajian (daftar pilihan kategori MK) ---------- */
+function krkBKKodeBaru(){ const n=(_krk.bk||[]).reduce((a,b)=>{ const m=String(b.code).match(/(\d+)\s*$/); return Math.max(a,m?parseInt(m[1],10):0); },0)+1;
+  return "BK-"+String(n).padStart(2,"0"); }
+async function krkAddBK(){
+  const nama=prompt("Nama bahan kajian / kategori baru:"); if(!nama||!nama.trim()) return;
+  if((_krk.bk||[]).some(b=>b.description.toLowerCase()===nama.trim().toLowerCase())){ toast("Bahan kajian itu sudah ada"); return; }
+  const kode=prompt("Kode bahan kajian:",krkBKKodeBaru()); if(!kode||!kode.trim()) return;
+  const {error}=await _sb.from("bahan_kajian").insert({curriculum_id:_krk.curId,code:kode.trim(),description:nama.trim()});
+  if(error){ toast("Gagal: "+error.message); return; } _krk.tab="bk"; await krkMuat();
+}
+async function krkUpdBK(id,field,value){
+  const b=(_krk.bk||[]).find(x=>x.id===id); if(!b) return; const v=String(value||"").trim();
+  if(!v){ toast("Tidak boleh kosong"); return; }
+  const {error}=await _sb.from("bahan_kajian").update({[field]:v}).eq("id",id);
+  if(error){ krkToast(error); return; }
+  if(field==="description" && b.description!==v){   /* MK yang memakai nama lama ikut diganti */
+    const e2=await _sb.from("curriculum_courses").update({category:v}).eq("curriculum_id",_krk.curId).eq("category",b.description);
+    if(e2.error){ toast("BK tersimpan, tapi MK gagal diperbarui: "+e2.error.message); } }
+  toast("Tersimpan ✓"); _krk.tab="bk"; await krkMuat();
+}
+async function krkDelBK(id){
+  const b=(_krk.bk||[]).find(x=>x.id===id); if(!b) return;
+  const n=_krk.mk.filter(c=>String(c.category||"").trim()===b.description).length;
+  if(!confirm(`Hapus bahan kajian "${b.description}"?${n?` ${n} mata kuliah yang memakainya akan dikosongkan kategorinya.`:""}`)) return;
+  const {error}=await _sb.from("bahan_kajian").delete().eq("id",id); if(error){ toast("Gagal: "+error.message); return; }
+  if(n) await _sb.from("curriculum_courses").update({category:null}).eq("curriculum_id",_krk.curId).eq("category",b.description);
+  _krk.tab="bk"; await krkMuat();
+}
+async function krkBKdariMK(){
+  const ada=new Set((_krk.bk||[]).map(b=>b.description.toLowerCase())), baru=[];
+  _krk.mk.forEach(c=>{ const v=String(c.category||"").trim(); if(v&&!ada.has(v.toLowerCase())){ ada.add(v.toLowerCase()); baru.push(v); } });
+  if(!baru.length){ toast("Semua kategori MK sudah ada di daftar"); return; }
+  let n=(_krk.bk||[]).length, gagal=0;
+  for(const v of baru){ n++; const {error}=await _sb.from("bahan_kajian").insert({curriculum_id:_krk.curId,code:"BK-"+String(n).padStart(2,"0"),description:v}); if(error) gagal++; }
+  toast(`${baru.length-gagal} bahan kajian ditambahkan${gagal?`, ${gagal} gagal`:""}`); _krk.tab="bk"; await krkMuat();
+}
 async function krkUpdKur(field,value){
   let v=value; if(field==="start_year"||field==="end_year"){ v=String(value).trim()===""?null:(parseInt(value,10)||null); }
   if(field==="name"&&!String(v).trim()){ toast("Nama kurikulum tidak boleh kosong"); return; }
@@ -4725,6 +4773,7 @@ async function krkBuatKur(){
     const {data,error}=await _sb.rpc("salin_kurikulum",{p_sumber:src,p_nama:nama,p_mulai:mulai,p_sampai:sampai});
     if(error) return err(/salin_kurikulum|function|schema cache/i.test(error.message||"")? "Fitur salin kurikulum belum aktif di database. Jalankan file 14_kurikulum_ganda_ppepp.sql di Supabase SQL Editor, lalu coba lagi." : "Gagal: "+error.message);
     id=data;
+    try{ await _sb.rpc("salin_kurikulum_bk",{p_sumber:src,p_baru:id}); }catch(e){}
   } else {
     const {data,error}=await _sb.from("curricula").insert({program_id:_krk.progId,name:nama,era:mulai>=2026?"2026_plus":"2021_2025",start_year:mulai,end_year:sampai,status:"draft"}).select("id").single();
     if(error) return err("Gagal: "+error.message);
@@ -4976,6 +5025,146 @@ function ppCatatan(v){ clearTimeout(_pp.t); _pp.t=setTimeout(async()=>{ const cy
   LAIN.forEach(fn=>{ const asli=window[fn]; if(typeof asli!=="function") return;
     window[fn]=function(){ _kerjaLayar=fn; return asli.apply(this,arguments); }; });
 })();
+
+/* ===== TRANSKRIP NILAI (PDF) + LAPORAN CPL PRODI (PDF) =====
+   Memakai mekanisme cetak aplikasi (#cetak + setOrientasi + window.print): pengguna memilih
+   "Simpan sebagai PDF". Nama file PDF bawaan = judul dokumen (document.title) yang diset sementara.
+   Hal. 1 transkrip: identitas + tabel nilai + IPK + tanda tangan Kaprodi.
+   Hal. 2 transkrip: lampiran capaian CPL mahasiswa + diagram jaring laba-laba (mhs vs rata-rata prodi). */
+const TR_BLN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+function trTanggal(d){ d=d||new Date(); return d.getDate()+" "+TR_BLN[d.getMonth()]+" "+d.getFullYear(); }
+function trPredikat(ipk){ return ipk>3.5?"Pujian":ipk>2.75?"Sangat Memuaskan":ipk>=2?"Memuaskan":"—"; }
+function trPredikatEn(ipk){ return ipk>3.5?"With Honors":ipk>2.75?"Very Satisfactory":ipk>=2?"Satisfactory":"—"; }
+function trJenjang(j){ const v=String(j||"").toLowerCase(); if(/s2|magister/.test(v)) return ["Magister (S2)","Master"]; if(/s3|doktor/.test(v)) return ["Doktor (S3)","Doctoral"]; return ["Sarjana (S1)","Bachelor"]; }
+
+/* Diagram jaring laba-laba (SVG murni, ikut tercetak tajam di PDF) */
+function trRadar(labels, series, opt){
+  opt=opt||{}; const W=opt.w||420, H=opt.h||380, cx=W/2, cy=H/2+4, R=Math.min(W,H)/2-46, n=labels.length;
+  if(n<3) return '<div class="tr-kosong">Diagram jaring laba-laba butuh minimal 3 CPL.</div>';
+  const pt=(i,v)=>{ const a=-Math.PI/2+2*Math.PI*i/n, r=R*Math.max(0,Math.min(100,v))/100; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; };
+  const poly=vals=>vals.map((v,i)=>pt(i,v==null?0:v).map(x=>x.toFixed(1)).join(",")).join(" ");
+  let g="";
+  [20,40,60,80,100].forEach(l=>{ g+=`<polygon points="${poly(labels.map(()=>l))}" fill="none" stroke="#D5DDE6" stroke-width="0.8"/>`;
+    const p=pt(0,l); g+=`<text x="${(p[0]+3).toFixed(1)}" y="${(p[1]+3).toFixed(1)}" font-size="8" fill="#8A97A5">${l}</text>`; });
+  labels.forEach((_,i)=>{ const p=pt(i,100); g+=`<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="#D5DDE6" stroke-width="0.8"/>`; });
+  if(opt.ambang) g+=`<polygon points="${poly(labels.map(()=>opt.ambang))}" fill="none" stroke="#C0392B" stroke-width="1" stroke-dasharray="4 3"/>`;
+  series.forEach(s=>{ g+=`<polygon points="${poly(s.values)}" fill="${s.color}" fill-opacity="${s.isi==null?0.18:s.isi}" stroke="${s.color}" stroke-width="1.8"/>`;
+    s.values.forEach((v,i)=>{ if(v==null) return; const p=pt(i,v); g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" fill="${s.color}"/>`; }); });
+  labels.forEach((l,i)=>{ const p=pt(i,118), a=Math.cos(-Math.PI/2+2*Math.PI*i/n);
+    g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" font-size="10" font-weight="700" fill="#1F3A57" text-anchor="${Math.abs(a)<0.3?"middle":a>0?"start":"end"}">${esc(l)}</text>`; });
+  const leg=series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")+(opt.ambang?`<span><i class="tr-garis"></i>Ambang ${opt.ambang}</span>`:"");
+  return `<div class="tr-radar"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg><div class="tr-leg">${leg}</div></div>`;
+}
+
+let _trKap={};
+async function trKaprodi(){
+  if(_lap.progId && _trKap[_lap.progId]!==undefined) return _trKap[_lap.progId];
+  let nm=""; if(_profile&&_profile.role==="kaprodi"&&_profile.prodi_code===_lap.prodi) nm=_profile.nama||"";
+  if(!nm){ try{ const k=(await _sb.from("user_roles").select("profiles(full_name)").eq("role","kaprodi").eq("program_id",_lap.progId).limit(1)).data||[];
+    nm=(k[0]&&k[0].profiles&&k[0].profiles.full_name)||""; }catch(e){} }
+  _trKap[_lap.progId]=nm; return nm;
+}
+function trKonteks(){
+  const k=_lap.mk.find(x=>x.fak||x.univ||x.jenjang)||{};
+  return {univ:k.univ||"Universitas Prasetiya Mulya", fak:k.fak||"STEM", jenjang:trJenjang(k.jenjang), prodi:_lap.progNama||_lap.prodi};
+}
+function trKop(ctx){
+  const logo=(typeof LOGO_PRASMUL!=="undefined")?`<img class="tr-logo" src="${LOGO_PRASMUL}" alt="">`:"";
+  return `<div class="tr-kop">${logo}<div><div class="tr-univ">${esc(ctx.univ)}</div><div class="tr-fak">${esc(/^sekolah|^fakultas/i.test(ctx.fak)?ctx.fak:"Sekolah "+ctx.fak)} · ${esc(ctx.prodi)}</div></div></div>`;
+}
+function trRataProdi(){ const m={}; lapRekapCPL().forEach(x=>{ if(x.rata!=null) m[x.code]=x; }); return m; }
+
+function trHtmlMhs(s, ctx, kap, rataProdi){
+  const rows=s.mk.map((x,i)=>`<tr><td class="c">${i+1}</td><td>${esc(x.kode||"")}</td><td>${esc(x.nama)}</td><td class="c">${x.sks}</td><td class="c"><b>${esc(x.huruf)}</b></td></tr>`).join("");
+  const ttd=`<div class="tr-ttd"><div>${esc(ctx.kota||"Tangerang")}, ${trTanggal()}</div><div>Ketua Program Studi,</div><div class="tr-ttd-ruang"></div>
+      <div class="tr-ttd-nama">${esc(kap||"……………………………………")}</div></div>`;
+  const ident=`<table class="tr-ident">
+      <tr><td>Nama / <i>Name</i></td><td>:</td><td><b>${esc(s.nama||"")}</b></td><td>Jenjang / <i>Degree</i></td><td>:</td><td>${esc(ctx.jenjang[0])} / <i>${esc(ctx.jenjang[1])}</i></td></tr>
+      <tr><td>NIM / <i>Student Number</i></td><td>:</td><td><b>${esc(s.nim)}</b></td><td>Fakultas / <i>Faculty</i></td><td>:</td><td>${esc(ctx.fak)}</td></tr>
+      <tr><td>Program Studi / <i>Study Program</i></td><td>:</td><td colspan="4">${esc(ctx.prodi)}</td></tr></table>`;
+  const cpl=s.cpl.filter(c=>c.rata!=null).sort((a,b)=>String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
+  const desc={}; _lap.mk.forEach(k=>k.cplDefs.forEach(d=>{ if(d.desc&&!desc[d.code]) desc[d.code]=d.desc; }));
+  const cplRows=cpl.map(c=>{ const rp=rataProdi[c.code]; return `<tr><td><b>${esc(c.code)}</b></td><td class="tr-desc">${esc(desc[c.code]||"")}</td>
+      <td class="c"><b>${c.rata.toFixed(1)}</b></td><td class="c">${rp?rp.rata.toFixed(1):"–"}</td><td class="c">${c.rata>=70?"Tercapai":"Belum tercapai"}</td></tr>`; }).join("");
+  const radar=trRadar(cpl.map(c=>c.code),[
+      {name:"Rata-rata prodi",color:"#9AA8B6",values:cpl.map(c=>rataProdi[c.code]?rataProdi[c.code].rata:null),isi:0.12},
+      {name:s.nama||s.nim,color:"#1F5F99",values:cpl.map(c=>c.rata)}],{ambang:70,w:340,h:300});
+  const nOk=cpl.filter(c=>c.rata>=70).length;
+  return `<section class="tr-hal">
+      ${trKop(ctx)}
+      <h1 class="tr-judul">TRANSKRIP NILAI<br><i>ACADEMIC TRANSCRIPT</i></h1>
+      ${ident}
+      <table class="tr-nilai ${s.mk.length>36?"tr-rapat":""}"><thead><tr><th>No</th><th>Kode<br><i>Code</i></th><th>Mata Kuliah<br><i>Courses</i></th><th>SKS<br><i>Credit</i></th><th>Nilai<br><i>Grade</i></th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <div class="tr-bawah">
+        <table class="tr-ringkas">
+          <tr><td>Jumlah SKS / <i>Number of Credits</i></td><td>:</td><td><b>${s.totalSks}</b></td></tr>
+          <tr><td>IPK / <i>Cumulative GPA</i></td><td>:</td><td><b>${s.ipk.toFixed(2)}</b></td></tr>
+          <tr><td>Predikat / <i>Predicate</i></td><td>:</td><td><b>${trPredikat(s.ipk)}</b> / <i>${trPredikatEn(s.ipk)}</i></td></tr>
+          <tr><td colspan="3" class="tr-skala">Keterangan nilai / <i>Explanation of grades</i>: A = 4 · AB = 3,5 · B = 3 · BC = 2,5 · C = 2 · D = 1 · E = 0</td></tr>
+        </table>${ttd}</div>
+    </section>
+    <section class="tr-hal">
+      ${trKop(ctx)}
+      <h2 class="tr-judul2">LAMPIRAN TRANSKRIP — HASIL PENGUKURAN CAPAIAN PEMBELAJARAN LULUSAN (CPL)<br><i>Transcript Supplement — Programme Learning Outcome Attainment</i></h2>
+      <div class="tr-ident-mini"><b>${esc(s.nama||"")}</b> · NIM ${esc(s.nim)} · ${esc(ctx.prodi)} · Angkatan ${esc(s.angkatan)}</div>
+      ${cpl.length? `<div class="tr-dua">${radar}
+        <div class="tr-sim"><div class="tr-sim-n">${nOk}/${cpl.length}</div><div>CPL tercapai (≥ 70)</div>
+          <p>Capaian CPL dihitung dari nilai asesmen pada setiap mata kuliah yang dibebani CPL tersebut (Asesmen → Sub-CPMK → CPMK → CPL), lalu dirata-rata untuk semua mata kuliah.</p></div></div>
+        <table class="tr-nilai tr-cpl"><thead><tr><th>CPL</th><th>Deskripsi</th><th>Capaian mahasiswa</th><th>Rata-rata prodi</th><th>Status</th></tr></thead><tbody>${cplRows}</tbody></table>`
+        : `<div class="tr-kosong">Belum ada hasil pengukuran CPL untuk mahasiswa ini.</div>`}
+    </section>`;
+}
+function trCetak(html, judul){
+  const el=document.getElementById("cetak"); if(!el){ toast("Area cetak tidak ditemukan"); return; }
+  el.innerHTML=`<div class="tr-dok">${html}</div>`;
+  if(typeof setOrientasi==="function") setOrientasi("potret");
+  const lama=document.title; document.title=judul;
+  toast('Pilih "Simpan sebagai PDF" / "Save as PDF" di jendela cetak');
+  const pulih=()=>{ document.title=lama; window.removeEventListener("afterprint",pulih); };
+  window.addEventListener("afterprint",pulih); setTimeout(()=>{ try{ window.print(); }catch(e){} setTimeout(pulih,1500); },60);
+}
+async function trPDF(nim){
+  const s=lapTranskrip().find(x=>x.nim===nim); if(!s){ toast("Mahasiswa tidak ditemukan"); return; }
+  const kap=await trKaprodi();
+  trCetak(trHtmlMhs(s,trKonteks(),kap,trRataProdi()), `Transkrip_${s.nim}_${String(s.nama||"").replace(/[^\w]+/g,"_")}`);
+}
+async function trPDFSemua(){
+  const list=lapSaring(); if(!list.length){ toast("Tidak ada mahasiswa"); return; }
+  const kap=await trKaprodi(), ctx=trKonteks(), rp=trRataProdi();
+  trCetak(list.map(s=>trHtmlMhs(s,ctx,kap,rp)).join(""), `Transkrip_${_lap.prodi}_${list.length}_mahasiswa`);
+}
+async function lapCPLPDF(){
+  const rek=lapRekapCPL().filter(x=>x.rata!=null); if(!rek.length){ toast("Belum ada nilai CPL"); return; }
+  const ctx=trKonteks(), kap=await trKaprodi(), {years,codes,ang}=lapPerAngkatan();
+  const nMhs=new Set(); _lap.mk.forEach(k=>k.mhs.forEach(m=>m.nim&&nMhs.add(m.nim)));
+  const rata=rek.reduce((a,b)=>a+b.rata,0)/rek.length, ok=rek.filter(x=>x.rata>=70).length;
+  const WARNA=["#1F5F99","#2E8B57","#C77C12","#8E44AD","#C0392B","#16A085"];
+  const radar1=trRadar(rek.map(x=>x.code),[{name:"Rata-rata prodi",color:"#1F5F99",values:rek.map(x=>x.rata)}],{ambang:70,w:320,h:280});
+  const ys=years.filter(y=>y!=="Lainnya").slice(-6);
+  const radar2=trRadar(codes,ys.map((y,i)=>({name:"Angkatan "+y,color:WARNA[i%WARNA.length],isi:0.06,
+      values:codes.map(c=>{ const o=ang[y][c]; return o&&o.n? o.sum/o.n : null; })})),{ambang:70,w:380,h:330});
+  const rows=rek.map(x=>`<tr><td><b>${esc(x.code)}</b></td><td class="tr-desc">${esc(x.desc||"")}</td><td class="c"><b>${x.rata.toFixed(1)}</b></td>
+      <td class="c">${x.pct.toFixed(0)}%</td><td class="c">${x.n}</td><td class="c">${x.rata>=70?"Tercapai":"Perlu tindak lanjut"}</td></tr>`).join("");
+  const mtx=years.map(y=>`<tr><td><b>${esc(y)}</b></td>${codes.map(c=>{ const o=ang[y][c]; if(!o||!o.n) return '<td class="c">–</td>';
+      const v=o.sum/o.n; return `<td class="c ${v>=70?"tr-baik":v>=55?"tr-sedang":"tr-kurang"}">${v.toFixed(0)}</td>`; }).join("")}</tr>`).join("");
+  const rg=_lap.rentang;
+  const ttd=`<div class="tr-ttd"><div>${esc(ctx.kota||"Tangerang")}, ${trTanggal()}</div><div>Ketua Program Studi,</div><div class="tr-ttd-ruang"></div><div class="tr-ttd-nama">${esc(kap||"……………………………………")}</div></div>`;
+  const html=`<section class="tr-hal">${trKop(ctx)}
+      <h1 class="tr-judul">LAPORAN CAPAIAN PEMBELAJARAN LULUSAN (CPL)<br><i>Programme Learning Outcome Attainment Report</i></h1>
+      <div class="tr-ident-mini"><b>${esc(ctx.prodi)}</b>${rg?` · ${esc(rg.nama)} (angkatan ${rg.mulai}${rg.sampai?"–"+rg.sampai:" dst."})`:""} · ${_lap.mk.length} portofolio MK · ${nMhs.size} mahasiswa · dicetak ${trTanggal()}</div>
+      <div class="tr-dua">${radar1}<div class="tr-sim"><div class="tr-sim-n">${ok}/${rek.length}</div><div>CPL tercapai (rata-rata ≥ 70)</div>
+        <div class="tr-sim-n" style="margin-top:14px">${rata.toFixed(1)}</div><div>Rata-rata seluruh CPL</div></div></div>
+      <table class="tr-nilai tr-cpl"><thead><tr><th>CPL</th><th>Deskripsi</th><th>Rata-rata</th><th>% mhs tercapai</th><th>Jml nilai</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+    </section>
+    <section class="tr-hal">${trKop(ctx)}
+      <h2 class="tr-judul2">CAPAIAN CPL PER ANGKATAN</h2>
+      ${ys.length? radar2 : ""}
+      <table class="tr-nilai tr-mtx"><thead><tr><th>Angkatan</th>${codes.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${mtx}</tbody></table>
+      <div class="tr-ket">Warna: hijau ≥ 70, kuning 55–69, merah &lt; 55. Angkatan ditentukan dari NIM.</div>
+      ${ttd}</section>`;
+  trCetak(html, `Laporan_CPL_${_lap.prodi}`);
+}
 
 /* ---------- Mulai ---------- */
 const elTahun = document.getElementById("tahunKredit");

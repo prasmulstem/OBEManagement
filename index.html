@@ -38,6 +38,40 @@
   .krk-tabel td{padding:5px 6px; vertical-align:middle;}
   .krk-tabel tfoot td{border-top:2px solid var(--garis); color:var(--biru);}
   body.peran-upm .krk-tabel input{pointer-events:none; background:#F4F6F8;}
+
+  .lap-ket{font-size:.8rem; color:var(--tinta-2); margin:4px 0 12px; line-height:1.5;}
+  .lap-tabel td, .lap-tabel th{padding:7px 9px; font-size:.84rem; vertical-align:middle;}
+  .lap-tabel .lap-desc{color:var(--tinta-2); font-size:.8rem;}
+  .lap-tabel .lap-n{font-size:.66rem; color:var(--tinta-2);}
+  .lap-tabel tr.lap-grp td{background:var(--biru-lembut,#EDF3FB); font-weight:700; color:var(--biru); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; padding:5px 9px;}
+  .lap-tabel tfoot td{border-top:2px solid var(--garis); color:var(--biru);}
+  .lap-bar{height:6px; background:#E9EEF3; border-radius:5px; overflow:hidden; display:inline-block; width:90px; vertical-align:middle; margin-left:6px;}
+  .lap-bar-isi{height:100%;}
+  .lap-scroll{overflow-x:auto; border:1px solid var(--garis); border-radius:12px;}
+  .lap-matriks{min-width:100%; border-collapse:collapse;}
+  .lap-matriks th, .lap-matriks td{padding:6px 8px; font-size:.78rem; text-align:center; border-bottom:1px solid var(--garis);}
+  .lap-matriks th:first-child, .lap-matriks td:first-child{text-align:left; position:sticky; left:0; background:#fff;}
+  .lap-matriks th{background:var(--biru-lembut,#EDF3FB); color:var(--biru); position:sticky; top:0;}
+  .lap-sel{font-weight:700;}
+  .lap-sel.baik{background:#E4F3EA; color:#226B43;}
+  .lap-sel.sedang{background:#FBF2D8; color:#8A6A12;}
+  .lap-sel.kurang{background:#F8E3E1; color:#9A3127;}
+  .lap-kosong{color:var(--tinta-2);}
+  .lap-cari{width:100%; max-width:340px; padding:8px 12px; border:1px solid var(--garis); border-radius:9px; font-size:.86rem; margin-bottom:12px;}
+  .lap-daftar{display:flex; flex-direction:column; gap:8px;}
+  .lap-mhs{border:1px solid var(--garis); border-radius:12px; background:#fff; overflow:hidden;}
+  .lap-mhs>summary{list-style:none; cursor:pointer; padding:11px 15px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;}
+  .lap-mhs>summary::-webkit-details-marker{display:none;}
+  .lap-mhs>summary:hover{background:var(--biru-lembut,#EDF3FB);}
+  .lap-mhs-nim{font-family:var(--font-judul); font-weight:800; color:var(--biru-2);}
+  .lap-mhs-nama{font-weight:600;}
+  .lap-mhs-meta{margin-left:auto; font-size:.74rem; color:var(--tinta-2);}
+  .lap-mhs-isi{padding:4px 15px 15px; border-top:1px solid var(--garis);}
+  .lap-cpl-lampiran{margin-top:12px;}
+  .lap-cpl-judul{font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--tinta-2); margin-bottom:6px;}
+  .lap-pils{display:flex; flex-wrap:wrap; gap:6px;}
+  .lap-pil{background:var(--biru-lembut,#EDF3FB); border:1px solid var(--garis); border-radius:20px; padding:3px 10px; font-size:.76rem;}
+  .lap-pil b{color:var(--biru-2);}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>

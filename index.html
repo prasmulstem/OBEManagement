@@ -72,6 +72,113 @@
   .lap-pils{display:flex; flex-wrap:wrap; gap:6px;}
   .lap-pil{background:var(--biru-lembut,#EDF3FB); border:1px solid var(--garis); border-radius:20px; padding:3px 10px; font-size:.76rem;}
   .lap-pil b{color:var(--biru-2);}
+
+  /* ===== MODE SHELL: tata letak aplikasi (sidebar + konten) ===== */
+  .auth-latar.mode-shell{padding:0; align-items:stretch; justify-content:stretch; background:#EEF2F7;}
+  .auth-latar.mode-shell .auth-panel{width:100%; max-width:none; margin:0; display:flex;}
+  .auth-latar.mode-shell .auth-merk{display:none;}
+  .auth-latar.mode-shell .auth-kotak{flex:1; background:transparent; border-radius:0; padding:0; box-shadow:none;}
+  .shell{display:grid; grid-template-columns:252px 1fr; min-height:100vh; width:100%;}
+
+  /* --- Sidebar --- */
+  .sb{background:linear-gradient(180deg,#16324F 0%,#1B3C5E 60%,#24558A 100%); background-color:#16324F;
+      display:flex; flex-direction:column; color:#D8E4F0; position:sticky; top:0; height:100vh;}
+  .sb-brand{display:flex; align-items:center; gap:11px; padding:20px 18px 18px; border-bottom:1px solid rgba(255,255,255,.1);}
+  .sb-logo{width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#3E7CB1,#6AA6D6);
+           display:flex; align-items:center; justify-content:center; font-family:var(--font-judul); font-weight:800; color:#fff; font-size:.82rem; letter-spacing:.02em;}
+  .sb-brand b{display:block; font-family:var(--font-judul); color:#fff; font-size:.98rem; line-height:1.2;}
+  .sb-brand small{display:block; font-size:.68rem; color:#9FB8D0; margin-top:1px;}
+  .sb-nav{flex:1; padding:14px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto;}
+  .sb-it{display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:9px; cursor:pointer;
+         font-size:.855rem; font-weight:600; color:#C3D5E8; text-decoration:none; transition:background .13s, color .13s;}
+  .sb-it:hover{background:rgba(255,255,255,.08); color:#fff;}
+  .sb-it.aktif{background:#fff; color:#16324F;}
+  .sb-it.aktif .sb-ic{color:#2B6CA3;}
+  .sb-ic{width:18px; height:18px; flex:none; opacity:.95;}
+  .sb-user{display:flex; align-items:center; gap:10px; padding:13px 15px; border-top:1px solid rgba(255,255,255,.1);}
+  .sb-av{width:34px; height:34px; border-radius:50%; background:#3E7CB1; color:#fff; display:flex; align-items:center;
+         justify-content:center; font-weight:800; font-size:.92rem; flex:none;}
+  .sb-id{min-width:0; flex:1;}
+  .sb-id b{display:block; font-size:.8rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .sb-id small{display:block; font-size:.68rem; color:#9FB8D0;}
+  .sb-keluar{color:#9FB8D0; cursor:pointer; display:flex; padding:6px; border-radius:7px; flex:none;}
+  .sb-keluar:hover{background:rgba(255,255,255,.1); color:#fff;}
+
+  /* --- Area konten --- */
+  .sb-main{min-width:0; display:flex; flex-direction:column; background:#EEF2F7;}
+  .pg-head, .mode-shell .auth-top{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;
+      background:#fff; border-bottom:1px solid var(--garis); padding:20px 30px; margin:0;}
+  .pg-head h2, .mode-shell .auth-top h2{font-family:var(--font-judul); color:var(--biru); font-size:1.32rem; margin:0 0 3px;}
+  .pg-sub, .mode-shell .auth-top .auth-sub{font-size:.82rem; color:var(--tinta-2); margin:0; line-height:1.5; max-width:78ch;}
+  .pg-act{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .pg-body{padding:24px 30px 40px; flex:1;}
+  .mode-shell .auth-kotak > .shell > .sb-main > *:not(.pg-head):not(.auth-top){padding-left:0; padding-right:0;}
+  .mode-shell .sb-main > div:not(.pg-body):not(.pg-head):not(.auth-top), .mode-shell .sb-main > table{margin:24px 30px 40px;}
+  .mode-shell .auth-link{margin:0 30px 28px; text-align:left;}
+  .mode-shell .auth-info, .mode-shell .auth-galat, .mode-shell .peringatan{margin-left:30px; margin-right:30px;}
+  .mode-shell .pg-body .auth-info, .mode-shell .pg-body .auth-galat, .mode-shell .pg-body .peringatan{margin-left:0; margin-right:0;}
+
+  /* --- Kartu & statistik --- */
+  .kartu{background:#fff; border:1px solid var(--garis); border-radius:14px; padding:18px 20px;
+         box-shadow:0 1px 3px rgba(22,50,79,.05), 0 8px 24px rgba(22,50,79,.04);}
+  .kartu-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:16px;}
+  .sec-judul{font-family:var(--font-judul); color:var(--biru); font-size:.95rem; margin:26px 0 12px;}
+  .sec-judul:first-child{margin-top:0;}
+  .stat-ring{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px;}
+  .stat{background:#fff; border:1px solid var(--garis); border-radius:14px; padding:16px 18px;
+        box-shadow:0 1px 3px rgba(22,50,79,.05);}
+  .stat-n{font-family:var(--font-judul); font-size:1.75rem; font-weight:800; color:var(--biru-2); line-height:1.1;}
+  .stat-l{font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--tinta-2); margin-top:3px;}
+
+  /* --- Kartu penugasan dosen --- */
+  .tugas-kartu{display:flex; flex-direction:column; gap:9px;}
+  .tugas-kop{display:flex; justify-content:space-between; align-items:flex-start; gap:10px;}
+  .tugas-kop h3{font-family:var(--font-judul); font-size:1rem; color:var(--biru); margin:5px 0 0; line-height:1.3;}
+  .tugas-meta{font-size:.76rem; color:var(--tinta-2);}
+  .tugas-aksi{margin-top:auto; padding-top:4px;}
+  .tugas-aksi .tbl{width:100%;}
+
+  /* --- Chip status --- */
+  .chips{display:flex; flex-wrap:wrap; gap:6px;}
+  .chip{display:inline-flex; align-items:center; gap:5px; font-size:.73rem; font-weight:600; padding:4px 10px;
+        border-radius:20px; border:1px solid var(--garis); background:#F7F9FB; color:var(--tinta-2);}
+  .chip.ok{background:#E8F4ED; border-color:#BEE0CD; color:#226B43;}
+  .chip.no{background:#F4F6F8; color:#7A8794;}
+  .chip-x{margin-left:3px; cursor:pointer; color:#9A3127; font-weight:800; padding:0 2px;}
+  .chip-x:hover{color:#B4433B;}
+  .lencana.netral{background:#F0F3F6; color:#64727F; border-color:var(--garis);}
+  .sel-sub{font-size:.75rem; color:var(--tinta-2); margin-top:2px;}
+  .tg-form{display:flex; gap:7px; align-items:center; flex-wrap:wrap;}
+  .tg-form select, .tg-form input{padding:7px 9px; font-size:.82rem; border:1px solid var(--garis); border-radius:8px; background:#fff;}
+
+  /* --- Tabel di dalam shell --- */
+  .mode-shell .tbl-data{background:#fff; border-radius:12px; overflow:hidden; width:100%;}
+  .mode-shell .kartu .tbl-data{border-radius:0;}
+  .mode-shell .tbl-data thead th{background:#F4F7FA; color:var(--biru); font-size:.72rem; text-transform:uppercase;
+      letter-spacing:.04em; padding:10px 12px; border-bottom:1px solid var(--garis); text-align:left;}
+  .mode-shell .tbl-data tbody tr:hover{background:#FAFBFD;}
+  .mode-shell .tbl-data td{border-bottom:1px solid #EDF1F5;}
+  .mode-shell .dash-grid, .mode-shell .dash-ring{margin-top:0;}
+  .mode-shell .dash-ring{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px;}
+  .mode-shell .dash-ring-it{background:#fff; border:1px solid var(--garis); border-radius:14px; padding:16px 18px;
+      box-shadow:0 1px 3px rgba(22,50,79,.05); text-align:left;}
+  .mode-shell .dash-ring-it .dash-angka{font-family:var(--font-judul); font-size:1.75rem;}
+  .mode-shell .dash-ket a{white-space:nowrap;}
+  .mode-shell .dash-kartu{border-radius:14px; box-shadow:0 1px 3px rgba(22,50,79,.05), 0 8px 24px rgba(22,50,79,.04);}
+  .mode-shell .auth-perans{max-width:560px;}
+
+  /* --- Responsif: sidebar jadi bar atas --- */
+  @media (max-width:860px){
+    .shell{grid-template-columns:1fr;}
+    .sb{position:static; height:auto;}
+    .sb-nav{flex-direction:row; overflow-x:auto; padding:8px 10px; gap:4px;}
+    .sb-it{white-space:nowrap; padding:8px 11px;}
+    .sb-it span{font-size:.8rem;}
+    .pg-head, .mode-shell .auth-top{padding:16px 18px;}
+    .pg-body{padding:16px 18px 32px;}
+    .mode-shell .sb-main > div:not(.pg-body):not(.pg-head), .mode-shell .auth-link{margin-left:18px; margin-right:18px;}
+  }
+  .mode-shell .nav-lama{display:none;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>

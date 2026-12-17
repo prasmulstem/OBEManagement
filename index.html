@@ -275,6 +275,68 @@
   .pp-sek .sec-judul small{font-family:inherit;}
   .kj-pilih label.kj-opsi{display:flex !important; flex-direction:row !important; align-items:flex-start; gap:10px; cursor:pointer;} .kj-opsi input[type=radio]{width:auto !important; margin:3px 0 0; flex:none;}
   .kj-opsi span{display:block; font-weight:400;} .kj-opsi b{font-weight:700; color:var(--tinta);}
+  .krk-bk-sel{min-width:280px; width:30%;}
+  .krk-bk-sel select.krk-bk{width:100%; font-size:.8rem; padding:6px 8px; border:1px solid var(--garis); border-radius:7px; background:#fff; white-space:normal;}
+
+  /* ===== Transkrip & laporan CPL (cetak/PDF) ===== */
+  .lap-pdf{margin-left:auto; padding:4px 10px !important; font-size:.72rem !important;}
+  .lap-mhs summary{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  #cetak .tr-dok{font-family:"Segoe UI",Arial,Helvetica,sans-serif; color:#14202B; font-size:9.5pt; line-height:1.4;}
+  #cetak .tr-hal{break-after:page; page-break-after:always; position:relative;}
+  #cetak .tr-hal:last-child{break-after:auto; page-break-after:auto;}
+  #cetak .tr-kop{display:flex; align-items:center; gap:12px; border-bottom:2px solid #1F3A57; padding-bottom:8px; margin-bottom:12px;}
+  #cetak .tr-logo{height:46px; width:auto;}
+  #cetak .tr-univ{font-size:13pt; font-weight:800; color:#1F3A57; letter-spacing:.02em;}
+  #cetak .tr-fak{font-size:9pt; color:#4A5866;}
+  #cetak .tr-judul{text-align:center; font-size:14pt; letter-spacing:.06em; margin:6px 0 14px; line-height:1.3; color:#14202B;}
+  #cetak .tr-judul i, #cetak .tr-judul2 i{font-weight:600; font-size:.85em; letter-spacing:.03em;}
+  #cetak .tr-judul2{text-align:center; font-size:11pt; margin:6px 0 10px; line-height:1.35;}
+  #cetak .tr-ident{width:100%; border-collapse:collapse; margin-bottom:12px;}
+  #cetak .tr-ident td{padding:3px 4px; vertical-align:top; font-size:9.5pt;}
+  #cetak .tr-ident td i, #cetak .tr-ringkas td i, #cetak th i{font-size:.85em; color:#4A5866; font-weight:400;}
+  #cetak .tr-ident td:nth-child(1), #cetak .tr-ident td:nth-child(4){width:22%;}
+  #cetak .tr-ident td:nth-child(2), #cetak .tr-ident td:nth-child(5){width:10px;}
+  #cetak .tr-ident-mini{text-align:center; font-size:9pt; color:#4A5866; margin-bottom:10px;}
+  #cetak .tr-nilai{width:100%; border-collapse:collapse; margin-bottom:12px;}
+  #cetak .tr-nilai th{background:#EAF0F6 !important; border:1px solid #33475B; padding:4px 6px; font-size:8.8pt; line-height:1.2;}
+  #cetak .tr-nilai td{border:1px solid #33475B; padding:3px 6px; font-size:9pt; vertical-align:top;}
+  #cetak .tr-nilai tr{break-inside:avoid; page-break-inside:avoid;}
+  #cetak .tr-nilai .c, #cetak .tr-mtx td, #cetak .tr-mtx th{text-align:center;}
+  #cetak .tr-nilai td:first-child{white-space:nowrap;}
+  #cetak .tr-desc{font-size:8.4pt;}
+  #cetak .tr-bawah{display:flex; justify-content:space-between; gap:20px; align-items:flex-start; break-inside:avoid;}
+  #cetak .tr-ringkas{border-collapse:collapse;} #cetak .tr-ringkas td{padding:2px 4px; vertical-align:top;}
+  #cetak .tr-skala{font-size:8pt; color:#4A5866; padding-top:8px !important;}
+  #cetak .tr-ttd{min-width:210px; text-align:left; break-inside:avoid; margin-left:auto;}
+  #cetak .tr-ttd-ruang{height:58px;}
+  #cetak .tr-ttd-nama{font-weight:700; border-top:1px solid #14202B; padding-top:2px; display:inline-block; min-width:180px;}
+  #cetak .tr-hal > .tr-ttd{margin-top:14px; width:230px;}
+  #cetak .tr-dua{display:flex; gap:18px; align-items:center; justify-content:center; margin:4px 0 12px; break-inside:avoid;}
+  #cetak .tr-radar{text-align:center;} #cetak .tr-radar svg{max-width:100%; height:auto;}
+  #cetak .tr-leg{display:flex; gap:14px; justify-content:center; flex-wrap:wrap; font-size:8pt; color:#33475B; margin-top:2px;}
+  #cetak .tr-leg i{display:inline-block; width:12px; height:8px; margin-right:4px; vertical-align:middle; border-radius:2px;}
+  #cetak .tr-leg i.tr-garis{background:none !important; border-top:1.5px dashed #C0392B; height:0;}
+  #cetak .tr-sim{max-width:190px; font-size:8.6pt; color:#33475B;}
+  #cetak .tr-sim-n{font-size:22pt; font-weight:800; color:#1F5F99; line-height:1.1;}
+  #cetak .tr-sim p{font-size:8pt; color:#5A6875; margin-top:8px;}
+  #cetak .tr-kosong{padding:14px; border:1px dashed #9AA8B6; text-align:center; color:#5A6875; margin:10px 0;}
+  #cetak .tr-baik{background:#DDEFE4 !important;} #cetak .tr-sedang{background:#FBEFCF !important;} #cetak .tr-kurang{background:#F6D9D5 !important;}
+  #cetak .tr-ket{font-size:8pt; color:#4A5866;}
+  #cetak .tr-dok table.tr-nilai{break-inside:auto !important; page-break-inside:auto !important;}
+  #cetak .tr-dok .tr-nilai td{padding:1.5px 5px; font-size:8.4pt; line-height:1.25;}
+  #cetak .tr-dok .tr-nilai th{padding:3px 5px; font-size:8.2pt;}
+  #cetak .tr-dok .tr-cpl td{font-size:8pt;} #cetak .tr-dok .tr-cpl .tr-desc{font-size:7.6pt; line-height:1.2;}
+  #cetak .tr-dok .tr-kop{margin-bottom:8px; padding-bottom:6px;} #cetak .tr-dok .tr-logo{height:38px;}
+  #cetak .tr-dok .tr-judul{margin:2px 0 8px; font-size:13pt;}
+  #cetak .tr-dok .tr-ident{margin-bottom:8px;} #cetak .tr-dok .tr-ident td{padding:1px 4px; font-size:9pt;}
+  #cetak .tr-dok .tr-ttd-ruang{height:46px;}
+  #cetak .tr-dok .tr-dua{margin:0 0 8px;}
+  #cetak .tr-dok .tr-ident, #cetak .tr-dok .tr-ringkas{border:none !important;} #cetak .tr-dok .tr-ident td, #cetak .tr-dok .tr-ringkas td{border:none !important; background:none !important;}
+  #cetak .tr-dok .tr-rapat td{padding:0.6px 5px; font-size:7.8pt; line-height:1.18;}
+  #cetak .tr-dok .tr-rapat th{padding:2px 5px;}
+  #cetak .tr-dok .tr-ident td:nth-child(1), #cetak .tr-dok .tr-ident td:nth-child(4){width:24%; white-space:nowrap;}
+  #cetak .tr-dok .tr-ringkas td{padding:1px 4px; white-space:nowrap;} #cetak .tr-dok .tr-skala{white-space:normal !important;}
+  #cetak .tr-dok .tr-bawah .tr-ttd-ruang{height:40px;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>

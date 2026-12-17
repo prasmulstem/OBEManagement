@@ -3427,7 +3427,7 @@ async function layarPortofolio(){
     ${r==='upm'?`<div class="auth-info">Peran <b>UPM</b>: akses baca untuk laporan CPL. Buka portofolio mana pun untuk melihat capaian (mode baca).</div>`:""}
     <table class="auth-tabel"><tbody>${rows||`<tr><td><i style="color:var(--tinta-2)">Belum ada portofolio.</i></td></tr>`}</tbody></table>
     ${r!=='upm'?`<button class="auth-btn" onclick="buatPortofolioDB()">+ Portofolio baru</button>`:""}
-    <div class="auth-link"><a onclick="lihatArsip()">Lihat arsip semester</a>${(r==='admin_stem'||r==='upm')?` · <a onclick="layarDashboard()">Dashboard STEM</a>`:""}${(r==='admin_stem'||r==='kaprodi')?` · <a onclick="layarKurikulum()">Kurikulum</a>`:""}${(r==='admin_stem'||r==='kaprodi'||r==='upm')?` · <a onclick="layarLaporan()">Laporan</a>`:""}${r==='admin_stem'?` · <a onclick="layarKewajiban()">Kelola MK berjalan</a> · <a onclick="layarManajemenUser()">Manajemen pengguna</a>`:""}</div>`);
+    <div class="auth-link nav-lama"><a onclick="lihatArsip()">Lihat arsip semester</a>${(r==='admin_stem'||r==='upm')?` · <a onclick="layarDashboard()">Dashboard STEM</a>`:""}${(r==='admin_stem'||r==='kaprodi')?` · <a onclick="layarKurikulum()">Kurikulum</a>`:""}${(r==='admin_stem'||r==='kaprodi'||r==='upm')?` · <a onclick="layarLaporan()">Laporan</a>`:""}${r==='admin_stem'?` · <a onclick="layarKewajiban()">Kelola MK berjalan</a> · <a onclick="layarManajemenUser()">Manajemen pengguna</a>`:""}</div>`);
 }
 async function bukaPortofolioDB(id){
   authErr("");
@@ -4129,6 +4129,206 @@ function lapExport(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ipk), "IPK");
   XLSX.writeFile(wb, `Laporan_${_lap.prodi}_${new Date().toISOString().slice(0,10)}.xlsx`);
   toast("Excel laporan diunduh ✓");
+}
+
+/* ===== APP SHELL profesional (sidebar + topbar) + Dashboard Dosen + Penugasan ===== */
+let _navAktif=null;
+
+const SHELL_IKON={
+  beranda:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  grafik:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+  buku:'<path d="M4 4h10a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M17 7h3v13H7"/>',
+  orang:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/>',
+  tugas:'<path d="M9 4h6v3H9z"/><path d="M6 6h2m8 0h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1"/><path d="M9 13l2 2 4-4"/>',
+  kalender:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  arsip:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/>',
+  keluar:'<path d="M15 5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/><path d="M19 12H9m10 0-3-3m3 3-3 3"/>'
+};
+const ikon=n=>`<svg class="sb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SHELL_IKON[n]||""}</svg>`;
+
+function shellMenu(role){
+  const M=[];
+  if(role==="dosen")      M.push(["beranda","Beranda","layarDashboardDosen()","beranda"],["folder","Portofolio & RPS saya","layarPortofolio()","portofolio"]);
+  if(role==="kaprodi")    M.push(["folder","Portofolio prodi","layarPortofolio()","portofolio"],["tugas","Penugasan dosen","layarPenugasan()","penugasan"],["buku","Kurikulum","layarKurikulum()","kurikulum"],["grafik","Laporan","layarLaporan()","laporan"]);
+  if(role==="admin_stem") M.push(["beranda","Dashboard STEM","layarDashboard()","dashboard"],["folder","Portofolio","layarPortofolio()","portofolio"],["tugas","Penugasan dosen","layarPenugasan()","penugasan"],["buku","Kurikulum","layarKurikulum()","kurikulum"],["grafik","Laporan","layarLaporan()","laporan"],["kalender","MK berjalan","layarKewajiban()","kewajiban"],["orang","Manajemen pengguna","layarManajemenUser()","pengguna"]);
+  if(role==="upm")        M.push(["beranda","Dashboard STEM","layarDashboard()","dashboard"],["folder","Portofolio (baca)","layarPortofolio()","portofolio"],["grafik","Laporan","layarLaporan()","laporan"]);
+  M.push(["arsip","Arsip semester","lihatArsip()","arsip"]);
+  return M;
+}
+function shellNav(active){
+  const p=_profile||{}, role=p.role||"";
+  const items=shellMenu(role).map(([ic,label,act,key])=>
+    `<a class="sb-it ${key===active?"aktif":""}" onclick="${act}">${ikon(ic)}<span>${label}</span></a>`).join("");
+  const inisial=(p.nama||p.email||"?").trim().charAt(0).toUpperCase();
+  return `<div class="sb-brand"><div class="sb-logo">OBE</div><div><b>STEM OBE</b><small>Management System</small></div></div>
+    <nav class="sb-nav">${items}</nav>
+    <div class="sb-user"><div class="sb-av">${esc(inisial)}</div>
+      <div class="sb-id"><b>${esc(p.nama||p.email||"")}</b><small>${esc(ROLE_LABEL[role]||role||"")}${p.prodi_code?" · "+esc(p.prodi_code):""}</small></div>
+      <a class="sb-keluar" title="Keluar" onclick="aksiKeluar()">${ikon("keluar")}</a></div>`;
+}
+/* Bungkus layar manajemen dengan shell; layar login tetap kartu di tengah. */
+const _bukaAuthAsli=bukaAuth;
+bukaAuth=function(html){
+  const e=document.getElementById("authLatar");
+  if(_navAktif && _profile){
+    html=String(html).replace(/<button[^>]*>\s*←\s*Kembali\s*<\/button>/g,"");
+    _bukaAuthAsli(`<div class="shell"><aside class="sb">${shellNav(_navAktif)}</aside><section class="sb-main">${html}</section></div>`);
+    e.classList.add("mode-shell");
+  } else {
+    e.classList.remove("mode-shell");
+    _bukaAuthAsli(html);
+  }
+};
+/* Pasang penanda menu aktif ke tiap layar (fungsi global). */
+(function(){
+  const SHELL={layarPortofolio:"portofolio",layarDashboard:"dashboard",layarDashboardDosen:"beranda",
+    layarKurikulum:"kurikulum",layarLaporan:"laporan",layarKewajiban:"kewajiban",
+    layarManajemenUser:"pengguna",layarKelolaUser:"pengguna",layarPenugasan:"penugasan",lihatArsip:"arsip"};
+  const POLOS=["layarMasuk","layarDaftar","layarLupa","layarPilihPeran","layarKonfig"];
+  Object.keys(SHELL).forEach(fn=>{ const asli=window[fn]; if(typeof asli!=="function") return;
+    window[fn]=function(){ _navAktif=SHELL[fn]; return asli.apply(this,arguments); }; });
+  POLOS.forEach(fn=>{ const asli=window[fn]; if(typeof asli!=="function") return;
+    window[fn]=function(){ _navAktif=null; return asli.apply(this,arguments); }; });
+})();
+
+/* ---------- DASHBOARD DOSEN ---------- */
+function dsnIsiRps(d){ const r=(d&&d.rps)||{}; return !!(String(r.deskripsi||"").trim() || (Array.isArray(r.minggu)&&r.minggu.length) || (Array.isArray(r.materi)&&r.materi.length)); }
+function dsnNilaiTerisi(d){
+  const mhs=(d&&d.mahasiswa)||[]; if(!mhs.length) return {n:0,total:0};
+  const n=mhs.filter(m=>m&&m.nilai&&Object.keys(m.nilai).some(k=>{const v=m.nilai[k]; return v!==undefined&&v!==null&&v!=="";})).length;
+  return {n, total:mhs.length};
+}
+async function layarDashboardDosen(){
+  const r=_profile&&_profile.role;
+  if(r!=="dosen" && r!=="kaprodi" && r!=="admin_stem"){ toast("Dashboard dosen untuk peran dosen"); return layarPortofolio(); }
+  bukaAuth(`<header class="pg-head"><div><h2>Beranda</h2><p class="pg-sub" id="dsnSub">Memuat mata kuliah yang ditugaskan…</p></div></header>
+    <div class="pg-body" id="dsnIsi"><div class="dash-load">Memuat…</div></div>`);
+  let cls=[],pfs=[];
+  try{ cls=(await _sb.from("v_class_submission_status").select("class_id,program_id,academic_year,term,course_code,course_name,lecturer_id,class_status").eq("lecturer_id",_profile.id)).data||[]; }catch(e){}
+  try{ pfs=(await _sb.from("portfolios").select("id,class_id,status,judul,mk,kode,data").eq("owner",_profile.id)).data||[]; }catch(e){}
+  const byClass={}; pfs.forEach(p=>{ if(p.class_id) byClass[p.class_id]=p; });
+  const lepas=pfs.filter(p=>!p.class_id);
+  let nFinal=0,nRps=0,nNilai=0;
+  const kartu=cls.map(c=>{
+    const pf=byClass[c.class_id]; const d=pf&&pf.data||null;
+    const adaRps=d?dsnIsiRps(d):false; const nl=d?dsnNilaiTerisi(d):{n:0,total:0};
+    const fin=pf&&["final","submitted","archived"].indexOf(pf.status)>=0;
+    if(fin) nFinal++; if(adaRps) nRps++; if(nl.n) nNilai++;
+    const chip=(ok,txt)=>`<span class="chip ${ok?"ok":"no"}">${ok?"✓":"○"} ${txt}</span>`;
+    return `<article class="kartu tugas-kartu">
+      <div class="tugas-kop"><div><span class="kode-tag">${esc(c.course_code||"")}</span><h3>${esc(c.course_name||"(tanpa nama)")}</h3></div>
+        <span class="lencana ${fin?"capai":"netral"}">${fin?"Selesai":(pf?"Dikerjakan":"Belum mulai")}</span></div>
+      <div class="tugas-meta">${esc(c.term||"")}${c.academic_year?" · "+esc(c.academic_year):""}</div>
+      <div class="chips">${chip(adaRps,"RPS")}${chip(nl.n>0,`Nilai ${nl.n}/${nl.total||0}`)}${chip(fin,"Portofolio")}</div>
+      <div class="tugas-aksi">${pf
+        ? `<button class="tbl tbl-utama" onclick="bukaPortofolioDB('${pf.id}')">Buka portofolio & RPS</button>`
+        : `<button class="tbl tbl-utama" onclick="mulaiPortofolioKelas('${c.class_id}','${esc(c.course_code||"")}','${esc((c.course_name||"").replace(/'/g,""))}','${esc(c.term||"")}','${c.program_id||""}')">Mulai portofolio & RPS</button>`}</div>
+    </article>`; }).join("");
+  const html=`<div class="stat-ring">
+      <div class="stat"><div class="stat-n">${cls.length}</div><div class="stat-l">MK ditugaskan</div></div>
+      <div class="stat"><div class="stat-n">${nRps}</div><div class="stat-l">RPS terisi</div></div>
+      <div class="stat"><div class="stat-n">${nNilai}</div><div class="stat-l">Sudah ada nilai</div></div>
+      <div class="stat"><div class="stat-n">${nFinal}</div><div class="stat-l">Portofolio selesai</div></div>
+    </div>
+    ${cls.length? `<h4 class="sec-judul">Mata kuliah yang ditugaskan</h4><div class="kartu-grid">${kartu}</div>`
+      : `<div class="auth-info" style="display:block">Belum ada mata kuliah yang ditugaskan kepadamu. Hubungi Kaprodi atau Admin STEM untuk penugasan.</div>`}
+    ${lepas.length? `<h4 class="sec-judul">Portofolio lain milikmu</h4><div class="kartu-grid">${lepas.map(p=>
+      `<article class="kartu tugas-kartu"><div class="tugas-kop"><div><span class="kode-tag">${esc(p.kode||"-")}</span><h3>${esc(p.mk||p.judul||"Portofolio")}</h3></div></div>
+       <div class="tugas-meta">Tidak terkait penugasan</div>
+       <div class="tugas-aksi"><button class="tbl tbl-garis" onclick="bukaPortofolioDB('${p.id}')">Buka</button></div></article>`).join("")}</div>`:""}`;
+  const box=document.getElementById("dsnIsi"); if(box) box.innerHTML=html;
+  const sub=document.getElementById("dsnSub");
+  if(sub) sub.textContent=cls.length? `${cls.length} mata kuliah ditugaskan kepadamu. Isi RPS, masukkan nilai, lalu selesaikan portofolio.` : "Belum ada penugasan mata kuliah.";
+}
+async function mulaiPortofolioKelas(classId, kode, nama, term, programId){
+  authErr("");
+  S=dataAwal();
+  S.identitas.mk=nama||""; S.identitas.kode=kode||"";
+  if(term){ const m=String(term).match(/(\d{4})/); if(m) S.identitas.tahun=m[1];
+            if(/genap/i.test(term)) S.identitas.semester="Genap"; }
+  S.identitas.dosen=_profile.nama||"";
+  const row={ owner:_profile.id, program_id:programId||prodiId(), class_id:classId, kind:"course",
+              judul:[nama,kode].filter(Boolean).join(" — ")||"Portofolio baru",
+              mk:nama||"", kode:kode||"", data:S };
+  const { data, error } = await _sb.from("portfolios").insert(row).select("id").single();
+  if(error){ toast("Gagal membuat portofolio: "+error.message); return; }
+  _portfolioId=data.id; migrasi(); masukAplikasi();
+}
+
+/* ---------- PENUGASAN MK -> DOSEN (Kaprodi prodinya; Admin semua) ---------- */
+let _tg={prodi:null,progId:null,off:[],cls:[],dosen:[]};
+async function layarPenugasan(prodiCode){
+  const r=_profile&&_profile.role;
+  if(r!=="admin_stem" && r!=="kaprodi"){ toast("Hanya Admin STEM / Kaprodi"); return; }
+  const prodi=prodiCode||(r==="kaprodi"?_profile.prodi_code:null);
+  if(r==="admin_stem" && !prodi) return tgPilihProdi();
+  _tg.prodi=prodi;
+  bukaAuth(`<header class="pg-head"><div><h2>Penugasan dosen — ${esc(prodi)}</h2><p class="pg-sub" id="tgSub">Memuat…</p></div>
+    ${r==="admin_stem"?`<div class="pg-act"><button class="tbl tbl-garis" onclick="layarPenugasan()">Ganti prodi</button></div>`:""}</header>
+    <div class="pg-body" id="tgIsi"><div class="dash-load">Memuat penugasan…</div></div>`);
+  await tgMuat();
+}
+async function tgPilihProdi(){
+  let progs=[]; try{ progs=(await _sb.from("programs").select("code,name").order("code")).data||[]; }catch(e){}
+  bukaAuth(`<header class="pg-head"><div><h2>Penugasan dosen</h2><p class="pg-sub">Pilih program studi.</p></div></header>
+    <div class="pg-body"><div class="auth-perans">${progs.map(p=>`<button class="auth-peran" onclick="layarPenugasan('${esc(p.code)}')">${esc(p.code)} — ${esc(p.name||"")}</button>`).join("")||"<i>Belum ada prodi.</i>"}</div></div>`);
+}
+async function tgMuat(){
+  const box=()=>document.getElementById("tgIsi");
+  let prog=null; try{ prog=(await _sb.from("programs").select("id,code,name").eq("code",_tg.prodi).single()).data; }catch(e){}
+  if(!prog){ if(box()) box().innerHTML='<div class="auth-galat" style="display:block">Prodi tidak ditemukan.</div>'; return; }
+  _tg.progId=prog.id;
+  let offs=[],cls=[],roles=[];
+  try{ offs=(await _sb.from("offerings").select("id,term,academic_year,semester,is_running,curriculum_course_id,curriculum_courses(code,sks,courses(code,name),curricula(program_id))")).data||[]; }catch(e){}
+  try{ cls=(await _sb.from("classes").select("id,offering_id,curriculum_course_id,lecturer_id,term,academic_year,cohort_year,status,profiles(full_name,email)")).data||[]; }catch(e){}
+  try{ roles=(await _sb.from("user_roles").select("user_id,role,program_id,profiles(id,full_name,email)")).data||[]; }catch(e){}
+  _tg.off=offs.filter(o=>{ const cu=o.curriculum_courses&&o.curriculum_courses.curricula; return cu&&cu.program_id===prog.id && o.is_running; });
+  const offIds=_tg.off.map(o=>o.id);
+  _tg.cls=cls.filter(c=>offIds.indexOf(c.offering_id)>=0);
+  _tg.dosen=roles.filter(x=>x.role==="dosen" && x.program_id===prog.id && x.profiles)
+                 .map(x=>({id:x.user_id,nama:(x.profiles.full_name||x.profiles.email||"(tanpa nama)")}));
+  tgRender();
+}
+function tgRender(){
+  const opsiDosen=_tg.dosen.map(d=>`<option value="${d.id}">${esc(d.nama)}</option>`).join("");
+  const baris=_tg.off.map(o=>{
+    const cc=o.curriculum_courses||{}, co=cc.courses||{};
+    const ass=_tg.cls.filter(c=>c.offering_id===o.id);
+    const chips=ass.map(c=>`<span class="chip ok">${esc((c.profiles&&(c.profiles.full_name||c.profiles.email))||"dosen")}${c.cohort_year?" · "+c.cohort_year:""}
+        <a class="chip-x" title="Hapus penugasan" onclick="tgHapus('${c.id}')">×</a></span>`).join("") || '<span class="chip no">belum ada dosen</span>';
+    return `<tr>
+      <td><b>${esc(cc.code||co.code||"")}</b><div class="sel-sub">${esc(co.name||"")}${cc.sks?` · ${cc.sks} SKS`:""}</div></td>
+      <td>${esc(o.term||"")}</td>
+      <td><div class="chips">${chips}</div></td>
+      <td class="tg-form">
+        ${_tg.dosen.length? `<select id="tgD${o.id}"><option value="">Pilih dosen…</option>${opsiDosen}</select>
+          <input id="tgA${o.id}" type="number" placeholder="Angkatan" style="width:96px">
+          <button class="tbl tbl-utama" onclick="tgTugaskan('${o.id}','${o.curriculum_course_id}','${esc(o.term||"")}','${esc(o.academic_year||"")}')">Tugaskan</button>`
+          : '<i class="sel-sub">Belum ada dosen terdaftar di prodi ini.</i>'}
+      </td></tr>`; }).join("");
+  const html=_tg.off.length
+    ? `<div class="kartu"><table class="tbl-data lap-tabel"><thead><tr><th>Mata kuliah berjalan</th><th>Term</th><th>Dosen ditugaskan</th><th>Tambah penugasan</th></tr></thead><tbody>${baris}</tbody></table></div>`
+    : `<div class="auth-info" style="display:block">Belum ada mata kuliah berjalan untuk prodi ini. Admin STEM perlu menetapkannya di menu <b>MK berjalan</b> dahulu.</div>`;
+  const box=document.getElementById("tgIsi"); if(box) box.innerHTML=html;
+  const sub=document.getElementById("tgSub");
+  if(sub) sub.textContent=`${_tg.off.length} MK berjalan · ${_tg.cls.length} penugasan · ${_tg.dosen.length} dosen di prodi ini.`;
+}
+async function tgTugaskan(offeringId, ccId, term, ay){
+  const sel=document.getElementById("tgD"+offeringId), ang=document.getElementById("tgA"+offeringId);
+  const dosenId=sel?sel.value:""; if(!dosenId){ toast("Pilih dosen dahulu"); return; }
+  const row={ offering_id:offeringId, curriculum_course_id:ccId, lecturer_id:dosenId, term:term||"-",
+              academic_year:ay||null, status:"active" };
+  const cy=ang&&ang.value? parseInt(ang.value,10):null; if(cy) row.cohort_year=cy;
+  const { error } = await _sb.from("classes").insert(row);
+  if(error){ toast("Gagal menugaskan: "+error.message); return; }
+  toast("Dosen ditugaskan ✓"); await tgMuat();
+}
+async function tgHapus(classId){
+  if(!confirm("Hapus penugasan ini? Portofolio yang sudah dibuat tidak ikut terhapus.")) return;
+  const { error } = await _sb.from("classes").delete().eq("id",classId);
+  if(error){ toast("Gagal menghapus: "+error.message); return; }
+  toast("Penugasan dihapus"); await tgMuat();
 }
 
 /* ---------- Mulai ---------- */

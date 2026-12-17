@@ -10,6 +10,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Portofolio dan RPS OBE</title>
 <link rel="stylesheet" href="css/styles.css">
+<style>
+  .auth-panel.lebar{width:min(1120px,97vw);}
+  .dash-load{color:var(--tinta-2); padding:24px 4px; font-size:.9rem;}
+  .dash-ring{display:flex; flex-wrap:wrap; gap:10px; margin:10px 0 4px;}
+  .dash-ring-it{flex:1 1 120px; background:var(--biru-lembut,#EDF3FB); border:1px solid var(--garis); border-radius:12px; padding:12px 14px; text-align:center;}
+  .dash-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; margin-top:14px;}
+  .dash-kartu{border:1px solid var(--garis); border-radius:14px; padding:16px 18px; background:#fff; box-shadow:0 2px 10px rgba(22,50,79,.04);}
+  .dash-kop{display:flex; align-items:baseline; gap:8px; margin-bottom:6px;}
+  .dash-kop b{font-family:var(--font-judul); color:var(--biru); font-size:1.05rem;}
+  .dash-kop span{font-size:.8rem; color:var(--tinta-2);}
+  .dash-stat{display:flex; flex-wrap:wrap; gap:14px 20px; margin:6px 0 10px;}
+  .dash-angka{font-size:1.45rem; font-weight:800; color:var(--biru-2); line-height:1.1;}
+  .dash-label{font-size:.66rem; text-transform:uppercase; letter-spacing:.04em; color:var(--tinta-2);}
+  .dash-bar{height:8px; background:#E9EEF3; border-radius:6px; overflow:hidden; margin:2px 0 8px;}
+  .dash-bar-isi{height:100%; background:linear-gradient(90deg,#3E7CB1,#2B5797);}
+  .dash-ket{font-size:.78rem; color:var(--tinta-2);}
+  .dash-ket a, .dash-kartu a{color:var(--biru-2); cursor:pointer; text-decoration:underline;}
+  .krk-bar{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0 6px;}
+  .krk-tabs{display:flex; gap:6px;}
+  .krk-tab{background:#fff; border:1.5px solid var(--garis); border-radius:9px; padding:7px 14px; font-weight:700; font-size:.82rem; cursor:pointer; color:var(--tinta-2);}
+  .krk-tab.aktif{border-color:var(--biru-2); color:var(--biru); background:var(--biru-lembut,#EDF3FB);}
+  .krk-aksi{display:flex; gap:8px; align-items:center;}
+  .krk-impor{cursor:pointer; display:inline-flex; align-items:center;}
+  .krk-tabel input{width:100%; padding:6px 8px; font-size:.84rem; border:1px solid var(--garis); border-radius:7px;}
+  .krk-tabel input:focus{outline:2px solid var(--biru-3); outline-offset:0; border-color:var(--biru-3);}
+  .krk-tabel td{padding:5px 6px; vertical-align:middle;}
+  .krk-tabel tfoot td{border-top:2px solid var(--garis); color:var(--biru);}
+  body.peran-upm .krk-tabel input{pointer-events:none; background:#F4F6F8;}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>
 <body>

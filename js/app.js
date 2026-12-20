@@ -3747,7 +3747,7 @@ async function layarDashboard(){
       <div class="dash-ring-it"><div class="dash-angka">${progs.length}</div><div class="dash-label">Prodi</div></div>
       <div class="dash-ring-it"><div class="dash-angka">${T.mk}</div><div class="dash-label">Mata kuliah</div></div>
       <div class="dash-ring-it"><div class="dash-angka">${T.sks}</div><div class="dash-label">Total SKS</div></div>
-      <div class="dash-ring-it"><div class="dash-angka">${T.cpl+inst}</div><div class="dash-label">CPL (${inst} bersama)</div></div>
+      <div class="dash-ring-it"><div class="dash-angka">${T.cpl+inst}</div><div class="dash-label">CPL (${inst} universitas)</div></div>
       <div class="dash-ring-it"><div class="dash-angka">${T.pf}</div><div class="dash-label">Portofolio</div></div>
       <div class="dash-ring-it"><div class="dash-angka">${T.terkumpul}/${T.run}</div><div class="dash-label">MK terkumpul</div></div>
     </div>
@@ -4214,6 +4214,10 @@ async function layarDashboardDosen(){
   let cls=[],pfs=[];
   try{ cls=(await _sb.from("v_class_submission_status").select("class_id,program_id,academic_year,term,course_code,course_name,lecturer_id,class_status").eq("lecturer_id",_profile.id)).data||[]; }catch(e){}
   try{ pfs=(await _sb.from("portfolios").select("id,class_id,status,judul,mk,kode,data").eq("owner",_profile.id)).data||[]; }catch(e){}
+  const angK={}; if(cls.length){ try{ const ids=cls.map(c=>c.class_id);
+      let r=await _sb.from("classes").select("id,cohort_year,offerings(cohort_year)").in("id",ids);
+      if(r.error) r=await _sb.from("classes").select("id,cohort_year").in("id",ids);
+      (r.data||[]).forEach(k=>{ const oc=k.offerings&&k.offerings.cohort_year; angK[k.id]=(oc>0?oc:k.cohort_year)||0; }); }catch(e){} }
   const byClass={}; pfs.forEach(p=>{ if(p.class_id) byClass[p.class_id]=p; });
   const lepas=pfs.filter(p=>!p.class_id);
   let nFinal=0,nRps=0,nNilai=0;
@@ -4226,7 +4230,7 @@ async function layarDashboardDosen(){
     return `<article class="kartu tugas-kartu">
       <div class="tugas-kop"><div><span class="kode-tag">${esc(c.course_code||"")}</span><h3>${esc(c.course_name||"(tanpa nama)")}</h3></div>
         <span class="lencana ${fin?"capai":"netral"}">${fin?"Selesai":(pf?"Dikerjakan":"Belum mulai")}</span></div>
-      <div class="tugas-meta">${esc(c.term||"")}${c.academic_year?" · "+esc(c.academic_year):""}</div>
+      <div class="tugas-meta">${esc(c.term||"")}${angK[c.class_id]?" · Angkatan "+angK[c.class_id]:""}</div>
       <div class="chips">${chip(adaRps,"RPS")}${chip(nl.n>0,`Nilai ${nl.n}/${nl.total||0}`)}${chip(fin,"Portofolio")}</div>
       <div class="tugas-aksi">${pf
         ? `<button class="tbl tbl-utama" onclick="bukaPortofolioDB('${pf.id}')">Buka portofolio & RPS</button>`
@@ -4620,7 +4624,7 @@ function krkRender(cur,prog){
     return `<tr>
       <td style="width:70px"><input value="${esc(c.semester==null?'':c.semester)}" ${dis} onchange="krkUpd('${c.id}','semester',this.value)" inputmode="numeric" style="width:54px"></td>
       <td style="width:120px"><input value="${esc(c.code||co.code||'')}" ${dis} onchange="krkUpd('${c.id}','code',this.value)"></td>
-      <td><input value="${esc(co.name||'')}" ${dis} onchange="krkUpdNama('${c.course_id}',this.value)"></td>
+      <td class="krk-nama"><input value="${esc(co.name||'')}" ${dis} title="${esc(co.name||'')}" onchange="krkUpdNama('${c.course_id}',this.value)"></td>
       <td style="width:70px"><input value="${esc(c.sks==null?'':c.sks)}" ${dis} onchange="krkUpd('${c.id}','sks',this.value)" inputmode="numeric" style="width:54px"></td>
       <td class="krk-bk-sel">${bkPilih(c)}</td>
       <td style="width:150px"><button class="tbl ${rr?'tbl-garis':'tbl-utama'} rc-btn" onclick="krkDetail('${c.id}')">${rr?rr+' CPMK · ubah':'Isi CPMK'}</button></td>
@@ -5302,7 +5306,7 @@ function tgRender(){
     const ass=_tg.cls.filter(c=>c.offering_id===o.id);
     const chips=ass.map(c=>`<span class="chip ok">${esc((c.profiles&&(c.profiles.full_name||c.profiles.email))||"dosen")}${c.cohort_year?" · "+c.cohort_year:""}
         <a class="chip-x" title="Hapus penugasan" onclick="tgHapus('${c.id}')">×</a></span>`).join("")||'<span class="chip no">belum ada dosen</span>';
-    return `<tr><td><b>${esc(cc.code||co.code||"")}</b> ${esc(co.name||"")}${cc.sks?` <span class="sel-sub">· ${cc.sks} SKS</span>`:""}</td><td>${esc(o.term||"")}${o.cohort_year>0?`<div class="sel-sub">Angkatan ${o.cohort_year}</div>`:""}</td>
+    return `<tr><td><b>${esc(cc.code||co.code||"")}</b> ${esc(co.name||"")}${cc.sks?` <span class="sel-sub">· ${cc.sks} SKS</span>`:""}</td><td>${esc(o.term||"")}${o.cohort_year>0?`<div class="sel-sub">Angkatan ${o.cohort_year}</div>`:`<div class="sel-sub" title="Data lama sebelum MK berjalan per angkatan">Semua angkatan (data lama)</div>`}</td>
       <td><div class="chips">${chips}</div></td>
       <td class="a2-aksi"><button class="tbl tbl-utama" onclick="tgPilih('${o.id}')">+ Dosen</button></td></tr>
       ${_tg.buka===o.id?`<tr class="tg-pilih-baris"><td colspan="4">${tgPanel(o,ass)}</td></tr>`:""}`; }).join("");
@@ -5453,8 +5457,8 @@ function pflTabel(){
   const r=_profile.role, list=(_pfl.list||[]).filter(p=>{ const pk=p.programs&&p.programs.code;
     return (!_pfl.prodi||pk===_pfl.prodi) && a2Cocok([p.judul,p.mk,p.kode,p.tahun,p.kelas,pk].join(" "),_pfl.q); });
   const rows=list.map(p=>{ const pk=p.programs&&p.programs.code; const fin=["final","submitted","archived"].indexOf(p.status)>=0;
-    return `<tr><td><b>${esc(p.mk||p.judul||"(tanpa judul)")}</b>${p.judul&&p.mk&&p.judul.indexOf("[TES")===0?' <span class="lencana netral">tes</span>':""}</td><td>${esc(p.kode||"")}</td><td>${esc(p.kelas||"")}</td><td>${esc(p.tahun||"")}</td><td>${esc(pk||"")}</td>
-      <td><span class="lencana ${fin?"capai":"netral"}">${fin?"Final":"Draf"}</span></td>
+    return `<tr><td><b>${esc(p.mk||p.judul||"(tanpa judul)")}</b>${p.judul&&p.mk&&p.judul.indexOf("[TES")===0?' <span class="lencana netral">tes</span>':""}</td><td>${esc(p.kode||"")}</td><td>${esc(p.kelas||"—")}</td><td>${esc(p.tahun||"")}</td><td>${esc(pk||"")}</td>
+      <td><span class="lencana ${fin?"capai":"netral"}">${fin?(p.status==="archived"?"Terkumpul":"Final"):"Draf"}</span></td>
       <td class="a2-aksi"><button class="tbl tbl-utama" onclick="bukaPortofolioDB('${p.id}')">Buka</button>${(p.owner===_profile.id||r==="admin_stem")?` <button class="tbl-hapus" onclick="hapusPortofolioDB('${p.id}')" title="Hapus">✕</button>`:""}</td></tr>`; }).join("");
   const box=document.getElementById("pflTabel"); if(box) box.innerHTML=`<table class="auth-tabel a2-tabel"><thead><tr><th>Mata kuliah</th><th>Kode</th><th>Kelas</th><th>Tahun</th><th>Prodi</th><th>Status</th><th></th></tr></thead>
     <tbody>${rows||`<tr><td colspan="7"><i>Belum ada portofolio.</i></td></tr>`}</tbody></table>`;
@@ -5794,7 +5798,7 @@ function kwRender(){
   }
   const rows=offs.map(o=>{ const cc=o.curriculum_courses||{}, co=cc.courses||{}; const st=smap[o.id], ok=!!(st&&["final","submitted","archived"].indexOf(st.portfolio_status)>=0);
     const m=o.cohort_year>0?(D.mhs[co.program_id+"|"+o.cohort_year]||{aktif:0}):null;
-    return `<tr><td><input type="checkbox" class="kwCek" value="${o.id}"></td><td>${esc(kwPc(D,co.program_id))}</td><td>${o.cohort_year>0?`<b>${o.cohort_year}</b>`:'<span class="sel-sub">semua</span>'}</td>
+    return `<tr><td><input type="checkbox" class="kwCek" value="${o.id}"></td><td>${esc(kwPc(D,co.program_id))}</td><td>${o.cohort_year>0?`<b>${o.cohort_year}</b>`:'<span class="sel-sub" title="Data lama sebelum MK berjalan per angkatan. Hapus bila sudah dibuat ulang per angkatan.">semua (data lama)</span>'}</td>
       <td><b>${esc(cc.code||co.code||"")}</b></td><td>${esc(co.name||"")}</td><td>${esc(o.term||"")}</td>
       <td><button class="tbl tbl-garis kw-pst" onclick="kwPeserta('${o.id}')">${m?m.aktif:"–"} peserta</button></td>
       <td>${[o.requires_rps?"RPS":"",o.requires_portfolio?"Portofolio":""].filter(Boolean).join(" + ")||"—"}</td>
@@ -5869,6 +5873,7 @@ function shellMenu(role){
     M.push(["tugas","Penugasan dosen","layarPenugasan()","penugasan"]); }
   S_("Pelaksanaan");
   if(role==="admin_stem"||role==="kaprodi") M.push(["orang","Mahasiswa","layarMahasiswa()","mahasiswa"]);
+  if(role==="kaprodi") M.push(["beranda","MK yang saya ajar","layarDashboardDosen()","beranda"]);
   M.push(["folder", role==="upm"?"Portofolio (baca)":role==="kaprodi"?"Portofolio & RPS prodi":"Portofolio & RPS","layarPortofolio()","portofolio"]);
   S_("Evaluasi & Peningkatan");
   M.push(["grafik","Laporan & capaian","layarLaporan()","laporan"],["siklus","Siklus PPEPP","layarPPEPP()","ppepp"],["arsip","Arsip semester","lihatArsip()","arsip"]);
@@ -5876,6 +5881,238 @@ function shellMenu(role){
   return M;
 }
 (function(){ const asli=window.layarMahasiswa; window.layarMahasiswa=function(){ _navAktif="mahasiswa"; return asli.apply(this,arguments); }; })();
+
+/* ===== 3o. LAPORAN PENGUKURAN CPL PER ANGKATAN + REKOMENDASI · ARSIP PER SEMESTER & ANGKATAN =====
+   - Tab "CPL per angkatan": matriks + laporan pengukuran tiap angkatan (ringkasan, tabel CPL,
+     tren vs angkatan sebelumnya pada MK yang sama, mahasiswa berisiko, analisis & rekomendasi).
+   - PDF laporan CPL: ditambah 1 halaman analisis + rekomendasi per angkatan; PDF per angkatan.
+   - Arsip semester: dikelompokkan per semester, saring prodi/angkatan/semester, rekap angkatan × semester. */
+const CA_AMBANG=70;
+let _ca={ang:""};
+
+function caUrutKode(a,b){ const o=c=>{ const k=(typeof krkCat==="function"?krkCat(c):"")||""; const i=["S","P","KU","KK"].indexOf(k); return i<0?9:i; };
+  return o(a)-o(b) || String(a).localeCompare(String(b),undefined,{numeric:true}); }
+function caTermKey(tahun,sem){ const y=parseInt(String(tahun||"").slice(0,4),10)||0; return y*10+(/genap/i.test(sem||"")?2:/pendek/i.test(sem||"")?3:1); }
+function caF(v){ return v==null||isNaN(v)?"–":Number(v).toFixed(1).replace(".",","); }
+
+/* Analisis satu angkatan; kodeMK (Set) opsional = hanya MK tertentu (untuk tren yang adil). */
+function caAnalisis(y, kodeMK){
+  const mk=[]; _lap.mk.forEach(k=>{ if(kodeMK && !kodeMK.has(k.kode)) return;
+    const m=k.mhs.filter(x=>lapAngkatan(x.nim)===y); if(m.length) mk.push(Object.assign({},k,{mhs:m})); });
+  const cpl={}, stu={}, terms={};
+  mk.forEach(k=>{ const desc={}; k.cplDefs.forEach(d=>desc[d.code]=d.desc);
+    terms[caTermKey(k.tahun,k.semester)]=`${k.semester} ${k.tahun}`.trim();
+    k.mhs.forEach(m=>{ const s=stu[m.nim]||(stu[m.nim]={nim:m.nim,nama:m.nama,cpl:{},mk:0,gagal:0});
+      if(m.nama&&!s.nama) s.nama=m.nama; s.mk++; if(!(m.na>=k.batas)) s.gagal++;
+      Object.keys(m.cpl).forEach(c=>{ const v=m.cpl[c];
+        const o=cpl[c]||(cpl[c]={code:c,desc:desc[c]||"",sum:0,n:0,mk:{},stu:{}}); if(!o.desc&&desc[c]) o.desc=desc[c];
+        o.sum+=v; o.n++;
+        const q=o.mk[k.kode]||(o.mk[k.kode]={kode:k.kode,nama:k.nama,sum:0,n:0}); q.sum+=v; q.n++;
+        const t=o.stu[m.nim]||(o.stu[m.nim]={sum:0,n:0}); t.sum+=v; t.n++;
+        const sc=s.cpl[c]||(s.cpl[c]={sum:0,n:0}); sc.sum+=v; sc.n++; }); }); });
+  const rows=Object.values(cpl).map(o=>{ const st=Object.values(o.stu).map(x=>x.sum/x.n);
+    const mks=Object.values(o.mk).map(x=>({kode:x.kode,nama:x.nama,rata:x.sum/x.n})).sort((a,b)=>a.rata-b.rata);
+    return {code:o.code,desc:o.desc,rata:o.sum/o.n,nMk:mks.length,nMhs:st.length,
+            pct:st.length?100*st.filter(v=>v>=CA_AMBANG).length/st.length:0,mks}; }).sort((a,b)=>caUrutKode(a.code,b.code));
+  const mhs=Object.values(stu).map(s=>{ const vs=Object.keys(s.cpl).map(c=>({c,v:s.cpl[c].sum/s.cpl[c].n}));
+    return {nim:s.nim,nama:s.nama,rata:vs.length?vs.reduce((a,b)=>a+b.v,0)/vs.length:null,
+            bawah:vs.filter(x=>x.v<CA_AMBANG).map(x=>x.c).sort(caUrutKode),nCpl:vs.length,mk:s.mk,gagal:s.gagal}; })
+    .sort((a,b)=>String(a.nim).localeCompare(String(b.nim),undefined,{numeric:true}));
+  const sks=mk.reduce((a,k)=>a+(k.sks||0),0);
+  const tk=Object.keys(terms).map(Number).sort((a,b)=>a-b);
+  const ok=rows.filter(r=>r.rata>=CA_AMBANG).length;
+  return {y,mk,rows,mhs,sks,terms:tk.map(k=>terms[k]),ok,
+          rata:rows.length?rows.reduce((a,b)=>a+b.rata,0)/rows.length:null};
+}
+function caAngkatanList(){ return lapPerAngkatan().years.filter(y=>/^\d{4}$/.test(y)); }
+function caTren(y){
+  const ys=caAngkatanList(), i=ys.indexOf(y); if(i<=0) return null;
+  const prev=ys[i-1];
+  const ka=new Set(caAnalisis(y).mk.map(k=>k.kode)), kb=new Set(caAnalisis(prev).mk.map(k=>k.kode));
+  const sama=new Set([...ka].filter(k=>kb.has(k))); if(!sama.size) return {prev,nMk:0,beda:{}};
+  const A=caAnalisis(y,sama), B=caAnalisis(prev,sama), mb={}; B.rows.forEach(r=>mb[r.code]=r.rata);
+  const beda={}; A.rows.forEach(r=>{ if(mb[r.code]!=null) beda[r.code]=r.rata-mb[r.code]; });
+  return {prev,nMk:sama.size,beda};
+}
+function caBerisiko(A){ return A.mhs.filter(m=>m.rata!=null && (m.rata<60 || (m.nCpl>=2 && m.bawah.length>=Math.ceil(m.nCpl/2)))); }
+
+/* Aturan rekomendasi → [{lvl:'kritis'|'perhatian'|'baik'|'info', judul, isi}] */
+function caRekomendasi(A, T){
+  const R=[], mkTxt=r=>r.mks.slice(0,2).map(m=>`${m.kode} ${m.nama} (${caF(m.rata)})`).join(", ");
+  A.rows.forEach(r=>{
+    if(r.rata<55) R.push({lvl:"kritis",judul:`${r.code} kritis — rata-rata ${caF(r.rata)}`,
+      isi:`MK penyumbang terendah: ${mkTxt(r)}. Tinjau ulang RPS dan strategi pembelajaran MK tersebut (pembelajaran berbasis kasus/proyek, latihan terbimbing), periksa keselarasan CPMK–Sub-CPMK–asesmen, adakan remedial terstruktur, dan bahas di rapat evaluasi prodi.`});
+    else if(r.rata<CA_AMBANG) R.push({lvl:"perhatian",judul:`${r.code} belum mencapai ambang ${CA_AMBANG} — rata-rata ${caF(r.rata)}`,
+      isi:`Perkuat asesmen formatif dan umpan balik pada ${mkTxt(r)}; periksa rubrik dan tingkat kesulitan soal; beri tugas pengayaan bagi mahasiswa di bawah ambang.`});
+    if(r.rata>=85) R.push({lvl:"baik",judul:`${r.code} sangat baik — rata-rata ${caF(r.rata)}`,
+      isi:`Pertahankan dan dokumentasikan praktik baik MK ${r.mks[r.mks.length-1].kode} ${r.mks[r.mks.length-1].nama} sebagai contoh bagi MK lain.`});
+  });
+  const timpang=A.rows.filter(r=>r.rata>=CA_AMBANG && r.pct<70);
+  if(timpang.length) R.push({lvl:"perhatian",judul:`${timpang.length} CPL tercapai rata-rata tetapi belum merata (< 70% mahasiswa ≥ ${CA_AMBANG})`,
+    isi:`${timpang.map(r=>`${r.code} (${caF(r.rata)}; ${r.pct.toFixed(0)}% mhs)`).join(", ")}. Lakukan pendampingan untuk mahasiswa di bawah ambang dan diferensiasi tugas, terutama pada MK: ${[...new Set(timpang.map(r=>r.mks[0]&&(r.mks[0].kode+" "+r.mks[0].nama)).filter(Boolean))].slice(0,4).join(", ")}.`});
+  const satu=A.rows.filter(r=>r.nMk===1);
+  if(satu.length) R.push({lvl:"info",judul:`${satu.length} CPL baru diukur oleh 1 mata kuliah`,
+    isi:`${satu.map(r=>`${r.code} (${r.mks[0].kode})`).join(", ")}. Bukti capaian masih tipis; pastikan MK lain yang dipetakan ke CPL tersebut ikut mengukurnya di semester berikutnya.`});
+  if(T && T.nMk){ const ks=Object.keys(T.beda).sort(caUrutKode), tx=c=>`${c} (${T.beda[c]>0?"+":"−"}${caF(Math.abs(T.beda[c]))})`;
+    const turun=ks.filter(c=>T.beda[c]<=-5), naik=ks.filter(c=>T.beda[c]>=5);
+    if(turun.length) R.push({lvl:"perhatian",judul:`${turun.length} CPL turun ≥ 5 poin dibanding angkatan ${T.prev}`,
+      isi:`${turun.map(tx).join(", ")} — dibandingkan pada ${T.nMk} MK yang sama. Telusuri perubahan dosen, metode, bahan ajar, atau asesmen pada MK tersebut, serta perbedaan kemampuan awal angkatan.`});
+    if(naik.length) R.push({lvl:"baik",judul:`${naik.length} CPL naik ≥ 5 poin dibanding angkatan ${T.prev}`,
+      isi:`${naik.map(tx).join(", ")}. Catat praktik yang berubah agar dapat dipertahankan.`}); }
+  const semua=lapRekapCPL().map(x=>x.code), ada=new Set(A.rows.map(r=>r.code));
+  const belum=semua.filter(c=>!ada.has(c));
+  if(belum.length) R.push({lvl:"info",judul:`${belum.length} CPL belum terukur pada angkatan ${A.y}`,
+    isi:`${belum.join(", ")}. Wajar bila MK pemetaannya belum ditempuh; pastikan seluruh CPL terukur sebelum angkatan ini lulus.`});
+  const ris=caBerisiko(A);
+  if(ris.length) R.push({lvl:"perhatian",judul:`${ris.length} mahasiswa berisiko tidak mencapai CPL`,
+    isi:`${ris.slice(0,8).map(m=>`${m.nim} ${m.nama} (${caF(m.rata)})`).join("; ")}${ris.length>8?"; …":""}. Libatkan dosen Pembimbing Akademik, tawarkan remedial/tutor sebaya, dan pantau kembali di semester berikutnya.`});
+  if(!R.some(x=>x.lvl==="kritis"||x.lvl==="perhatian")) R.push({lvl:"baik",judul:"Seluruh CPL terukur telah tercapai",
+    isi:"Pertahankan kualitas pembelajaran; naikkan target secara bertahap (mis. ambang 75) untuk peningkatan berkelanjutan."});
+  R.push({lvl:"info",judul:"Tindak lanjut",isi:"Catat rencana perbaikan di menu Siklus PPEPP (tahap Pengendalian & Peningkatan) lengkap dengan PIC dan tenggat, agar terdokumentasi untuk akreditasi."});
+  const ord={kritis:0,perhatian:1,baik:2,info:3}; return R.sort((a,b)=>ord[a.lvl]-ord[b.lvl]);
+}
+const CA_LVL={kritis:"Kritis",perhatian:"Perlu perhatian",baik:"Baik",info:"Catatan"};
+function caRingkas(A,T){
+  return `Angkatan ${A.y} telah menempuh ${A.mk.length} mata kuliah (${A.sks} SKS) pada ${A.terms.length} semester${A.terms.length?` (${A.terms[0]} – ${A.terms[A.terms.length-1]})`:""}, dengan ${A.mhs.length} mahasiswa bernilai. `+
+    `${A.ok} dari ${A.rows.length} CPL terukur telah tercapai (rata-rata ≥ ${CA_AMBANG}); rata-rata seluruh CPL ${caF(A.rata)}.`+
+    (T&&T.nMk?` Dibanding angkatan ${T.prev} pada ${T.nMk} MK yang sama, ${Object.values(T.beda).filter(d=>d<=-5).length} CPL turun ≥ 5 poin dan ${Object.values(T.beda).filter(d=>d>=5).length} CPL naik ≥ 5 poin.`:"");
+}
+
+/* ---------- tampilan di tab "CPL per angkatan" ---------- */
+const _caViewAsli = lapViewAngkatan;
+lapViewAngkatan = function(){
+  const atas=_caViewAsli.apply(this,arguments), ys=caAngkatanList();
+  if(!ys.length) return atas;
+  if(ys.indexOf(_ca.ang)<0) _ca.ang=ys[ys.length-1];
+  return atas+`<div class="ca-bagian"><div class="ca-kepala"><div><h3>Laporan pengukuran CPL per angkatan</h3>
+      <p class="lap-ket">Pilih angkatan untuk melihat analisis capaian CPL dan rekomendasi tindak lanjut.</p></div>
+      <button class="tbl tbl-utama" onclick="caPDF()">⤓ PDF laporan angkatan ${esc(_ca.ang)}</button></div>
+    <div class="ca-chips">${ys.map(y=>`<button class="ca-chip ${y===_ca.ang?"aktif":""}" onclick="_ca.ang='${y}'; lapRender()">Angkatan ${y}</button>`).join("")}</div>
+    ${caHtml(_ca.ang,false)}</div>`;
+};
+function caHtml(y, cetak){
+  const A=caAnalisis(y), T=caTren(y), R=caRekomendasi(A,T), ris=caBerisiko(A);
+  const tren=c=>{ if(!T||!T.nMk||T.beda[c]==null) return "–"; const d=T.beda[c]; const cl=d>=5?"naik":d<=-5?"turun":"tetap";
+    return `<span class="ca-tren ${cl}">${d>0?"▲":d<0?"▼":"■"} ${caF(Math.abs(d))}</span>`; };
+  const rows=A.rows.map(r=>`<tr><td><b>${esc(r.code)}</b></td><td class="${cetak?"tr-desc":"lap-desc"}">${esc(r.desc||"")}</td>
+      <td class="c"><b>${caF(r.rata)}</b>${cetak?"":lapBar(r.rata)}</td><td class="c">${r.pct.toFixed(0)}%</td><td class="c">${r.nMk}</td>
+      <td>${r.mks[0]?esc(r.mks[0].kode+" · "+caF(r.mks[0].rata)):"–"}</td><td class="c">${tren(r.code)}</td>
+      <td class="c"><span class="${cetak?"":"lencana "}${r.rata>=CA_AMBANG?"capai":"gagal"}">${r.rata>=CA_AMBANG?"Tercapai":"Belum"}</span></td></tr>`).join("");
+  const ringkas=`<div class="ca-stat"><div><b>${A.mhs.length}</b><span>mahasiswa</span></div><div><b>${A.mk.length}</b><span>MK · ${A.sks} SKS</span></div>
+      <div><b>${A.ok}/${A.rows.length}</b><span>CPL tercapai</span></div><div><b>${caF(A.rata)}</b><span>rata-rata CPL</span></div><div><b>${ris.length}</b><span>mhs berisiko</span></div></div>`;
+  const rek=R.map(x=>`<li class="ca-rek ${x.lvl}"><span class="ca-lvl">${CA_LVL[x.lvl]}</span><b>${esc(x.judul)}</b><div>${esc(x.isi)}</div></li>`).join("");
+  const risT=ris.length?`<table class="${cetak?"tr-nilai":"tbl-data lap-tabel"}"><thead><tr><th>NIM</th><th>Nama</th><th>Rata-rata CPL</th><th>CPL di bawah ${CA_AMBANG}</th><th>MK tidak lulus</th></tr></thead><tbody>${ris.map(m=>`<tr><td>${esc(m.nim)}</td><td>${esc(m.nama||"")}</td><td class="c">${caF(m.rata)}</td><td>${esc(m.bawah.join(", ")||"–")}</td><td class="c">${m.gagal}</td></tr>`).join("")}</tbody></table>`:`<p class="lap-ket">Tidak ada mahasiswa berisiko.</p>`;
+  return `<p class="ca-ringkas">${esc(caRingkas(A,T))}</p>${ringkas}
+    <h4 class="ca-sub">Capaian tiap CPL</h4>
+    <table class="${cetak?"tr-nilai tr-cpl":"tbl-data lap-tabel"}"><thead><tr><th>CPL</th><th>Deskripsi</th><th>Rata-rata</th><th>% mhs ≥ ${CA_AMBANG}</th><th>Jml MK</th><th>MK terendah</th><th>Tren${T?` vs ${T.prev}`:""}</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+    <h4 class="ca-sub">Analisis & rekomendasi</h4><ol class="ca-reklist">${rek}</ol>
+    <h4 class="ca-sub">Mahasiswa berisiko</h4>${risT}
+    <p class="lap-ket">Ambang ketercapaian ${CA_AMBANG}. "% mhs ≥ ${CA_AMBANG}" dihitung dari rata-rata capaian CPL tiap mahasiswa. Tren dibandingkan hanya pada mata kuliah yang sama-sama sudah dinilai di kedua angkatan.</p>`;
+}
+function caHalaman(y, ctx){
+  return `<section class="tr-hal">${trKop(ctx)}<h2 class="tr-judul2">LAPORAN PENGUKURAN CPL — ANGKATAN ${esc(y)}</h2>
+    <div class="tr-ident-mini"><b>${esc(ctx.prodi)}</b> · dicetak ${trTanggal()}</div>${caHtml(y,true)}</section>`;
+}
+async function caPDF(){
+  const y=_ca.ang; if(!y){ toast("Pilih angkatan"); return; }
+  const ctx=trKonteks(), kap=await trKaprodi();
+  const ttd=`<div class="tr-ttd"><div>Tangerang, ${trTanggal()}</div><div>Ketua Program Studi,</div><div class="tr-ttd-ruang"></div><div class="tr-ttd-nama">${esc(kap||"……………………………………")}</div></div>`;
+  trCetak(caHalaman(y,ctx).replace(/<\/section>$/, ttd+"</section>"), `Laporan_CPL_${_lap.prodi}_angkatan_${y}`);
+}
+/* PDF laporan CPL prodi: tambah 1 halaman analisis per angkatan */
+const _caPDFAsli = lapCPLPDF;
+lapCPLPDF = async function(){
+  const asliC=trCetak;
+  trCetak=function(html,judul){ trCetak=asliC; let tambah=""; try{ const ctx=trKonteks(); tambah=caAngkatanList().map(y=>caHalaman(y,ctx)).join(""); }catch(e){ console.error(e); }
+    return asliC(html+tambah, judul); };
+  try{ return await _caPDFAsli.apply(this,arguments); } finally{ trCetak=asliC; }
+};
+
+/* ---------- ARSIP per semester & angkatan ---------- */
+let _ars={list:[],prodi:"",ang:"",term:"",q:""};
+async function lihatArsip(){
+  const r=_profile&&_profile.role;
+  bukaAuth(`<header class="pg-head"><div><h2>Arsip semester</h2><p class="pg-sub">Portofolio & RPS yang sudah dikumpulkan, dikelompokkan per semester dan angkatan.</p></div></header>
+    <div class="pg-body" id="arsIsi"><div class="dash-load">Memuat arsip…</div></div>`);
+  const sel="id,portfolio_id,mk,kode,kelas,program_id,academic_year,semester,term,archived_at,owner,programs(code)";
+  let res=await _sb.from("portfolio_archive").select(sel+",dosen:data->identitas->>dosen,mhs:data->mahasiswa").order("archived_at",{ascending:false});
+  if(res.error) res=await _sb.from("portfolio_archive").select(sel).order("archived_at",{ascending:false});
+  const list=(res.data||[]).map(a=>{ const nims=(Array.isArray(a.mhs)?a.mhs:[]).map(m=>lapAngkatan(m&&m.nim)).filter(y=>/^\d{4}$/.test(y));
+    const hit={}; nims.forEach(y=>hit[y]=(hit[y]||0)+1); const ang=Object.keys(hit).sort((x,y)=>hit[y]-hit[x])[0]||"";
+    const term=a.term||`${a.academic_year||""} ${a.semester||""}`.trim();
+    return Object.assign(a,{ang,nMhs:nims.length,termLbl:term||"(tanpa semester)",tk:caTermKey(a.academic_year||term,a.semester||term),pc:(a.programs&&a.programs.code)||""}); });
+  _ars.list=list; if(r==="kaprodi"||r==="dosen") _ars.prodi="";
+  arsRender();
+}
+function arsSaring(){ return _ars.list.filter(a=>(!_ars.prodi||a.pc===_ars.prodi)&&(!_ars.ang||a.ang===_ars.ang)&&(!_ars.term||a.termLbl===_ars.term)
+  && a2Cocok([a.mk,a.kode,a.dosen,a.pc,a.termLbl].join(" "),_ars.q)); }
+function arsRender(){
+  const box=document.getElementById("arsIsi"); if(!box) return; const r=_profile.role;
+  const basis=_ars.list.filter(a=>!_ars.prodi||a.pc===_ars.prodi);
+  const angs=[...new Set(basis.map(a=>a.ang).filter(Boolean))].sort().reverse();
+  const terms=[...new Map(basis.map(a=>[a.termLbl,a.tk])).entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const L=arsSaring();
+  const mt=angs.length&&terms.length?`<div class="kartu"><h3>Rekap per angkatan × semester</h3><p class="lap-ket">Jumlah mata kuliah yang sudah dikumpulkan. Klik angka untuk menyaring.</p>
+    <div class="lap-scroll"><table class="tbl-data lap-matriks"><thead><tr><th>Angkatan</th>${terms.slice().reverse().map(t=>`<th>${esc(t)}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+    ${angs.map(y=>{ let tot=0; const tds=terms.slice().reverse().map(t=>{ const n=basis.filter(a=>a.ang===y&&a.termLbl===t).length; tot+=n;
+        return n?`<td class="lap-sel baik ars-klik" onclick="_ars.ang='${y}';_ars.term='${esc(t)}';arsRender()">${n}</td>`:`<td class="lap-kosong">–</td>`; }).join("");
+      return `<tr><td><b>${y}</b></td>${tds}<td><b>${tot}</b></td></tr>`; }).join("")}</tbody></table></div></div>`:"";
+  const grup={}; L.forEach(a=>(grup[a.termLbl]=grup[a.termLbl]||[]).push(a));
+  const urut=Object.keys(grup).sort((a,b)=>grup[b][0].tk-grup[a][0].tk);
+  const tabel=urut.map(t=>{ const g=grup[t].sort((a,b)=>(a.ang||"").localeCompare(b.ang||"")||String(a.kode).localeCompare(String(b.kode),undefined,{numeric:true}));
+    const perAng={}; g.forEach(a=>perAng[a.ang||"–"]=(perAng[a.ang||"–"]||0)+1);
+    return `<div class="kartu ars-grup"><div class="ars-kop"><h3>${esc(t)}</h3><span>${g.length} MK · ${Object.keys(perAng).map(y=>`<span class="chip ok">Angkatan ${esc(y)}: ${perAng[y]}</span>`).join(" ")}</span></div>
+      <div class="tbl-gulir"><table class="auth-tabel a2-tabel"><thead><tr><th>Mata kuliah</th><th>Angkatan</th><th>Dosen</th>${r==="admin_stem"||r==="upm"?"<th>Prodi</th>":""}<th>Mhs</th><th>Dikumpulkan</th><th></th></tr></thead><tbody>
+      ${g.map(a=>`<tr><td><b>${esc(a.kode||"")}</b> ${esc(a.mk||"")}</td><td>${esc(a.ang||"–")}</td><td>${esc(a.dosen||"–")}</td>${r==="admin_stem"||r==="upm"?`<td>${esc(a.pc)}</td>`:""}
+        <td>${a.nMhs||"–"}</td><td>${esc(String(a.archived_at||"").slice(0,10))}</td>
+        <td class="a2-aksi">${a.portfolio_id?`<button class="tbl tbl-garis" onclick="bukaPortofolioDB('${a.portfolio_id}')">Buka</button>`:""}</td></tr>`).join("")}</tbody></table></div></div>`; }).join("");
+  box.innerHTML=`<div class="a2-filter"><input placeholder="Cari MK, kode, dosen…" value="${esc(_ars.q)}" oninput="_ars.q=this.value; arsRender(); const i=document.querySelector('#arsIsi .a2-filter input'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); }">
+      ${r==="admin_stem"||r==="upm"?`<select onchange="_ars.prodi=this.value;_ars.ang='';_ars.term='';arsRender()">${a2OpsiProdi(_ars.prodi,true)}</select>`:""}
+      <select onchange="_ars.ang=this.value; arsRender()"><option value="">Semua angkatan</option>${angs.map(y=>`<option ${y===_ars.ang?"selected":""}>${y}</option>`).join("")}</select>
+      <select onchange="_ars.term=this.value; arsRender()"><option value="">Semua semester</option>${terms.map(t=>`<option ${t===_ars.term?"selected":""}>${esc(t)}</option>`).join("")}</select>
+      <span class="a2-jml">${L.length} arsip</span></div>
+    ${mt}${tabel||`<div class="auth-info" style="display:block">${_ars.list.length?"Tidak ada arsip yang cocok dengan saringan.":"Belum ada arsip. Dosen mengumpulkan portofolio lewat tombol ✓ Kumpulkan di editor portofolio."}</div>`}`;
+}
+
+/* ===== 3n. Perbaikan hasil uji pengguna 2026-12-18 =====
+   1) Klik pertama setelah mengetik tidak "tertelan": render ulang ditunda selama tombol mouse ditekan.
+   2) Tabel nilai: kolom jenis asesmen tanpa komponen (0%) disembunyikan.
+   3) Tombol kumpulkan portofolio lebih jelas + ajakan di langkah Generate. */
+(function(){
+  let tekan=false; const tunda=new Map();
+  const lepas=()=>{ if(!tekan) return; tekan=false; const fs=[...tunda.values()]; tunda.clear(); setTimeout(()=>fs.forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }),0); };
+  document.addEventListener("pointerdown",e=>{ if(e.button===0) tekan=true; },true);
+  document.addEventListener("pointerup",lepas,true);
+  document.addEventListener("pointercancel",lepas,true);
+  window.addEventListener("blur",lepas);
+  ["render","renderJagaPosisi","krkRender","kwRender","mhRender","tgRender"].forEach(n=>{
+    const asli=window[n]; if(typeof asli!=="function") return;
+    window[n]=function(){ const self=this, args=arguments;
+      if(tekan){ tunda.set(n,()=>asli.apply(self,args)); setTimeout(lepas,1500); return; }
+      return asli.apply(this,arguments); };
+  });
+})();
+(function(){
+  const asli=window.rNilai; if(typeof asli!=="function") return;
+  window.rNilai=function(){
+    const K=S.kelompok||{}, J=Array.isArray(K.jenis)?K.jenis:null;
+    if(!J) return asli.apply(this,arguments);
+    K.jenis=J.filter(k=>S.asesmen.some(a=>a.kelompok===k));
+    try{ return asli.apply(this,arguments); } finally{ K.jenis=J; }
+  };
+})();
+(function(){
+  const b=document.querySelector("#topbar .tb-arsip");
+  if(b){ b.innerHTML="✓ Kumpulkan (arsip semester)"; b.title="Kunci salinan portofolio & RPS semester ini. Status di Beranda dan Dashboard menjadi Selesai."; }
+  const asli=window.rPortofolio; if(typeof asli!=="function") return;
+  window.rPortofolio=function(){
+    const h=asli.apply(this,arguments);
+    if(!_portfolioId || (_profile&&_profile.role==="upm")) return h;
+    return `<div class="kartu uf-kumpul"><div><h3>Sudah selesai?</h3>
+      <p>Klik <b>Kumpulkan</b> agar portofolio & RPS semester ini tersimpan di arsip dan statusnya menjadi <b>Selesai</b> di Beranda dosen serta Dashboard Kaprodi/Admin. Data tetap bisa dibuka lagi.</p></div>
+      <button class="tbl tbl-emas" onclick="arsipkanSemester()">✓ Kumpulkan portofolio</button></div>`+h;
+  };
+})();
 
 /* ---------- Mulai ---------- */
 const elTahun = document.getElementById("tahunKredit");

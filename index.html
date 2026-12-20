@@ -229,7 +229,7 @@
   .kj-kur.aktif{border:2px solid #2B6CA3; background:#F3F8FD; padding:10px 13px;}
   .kj-kur.kj-tambah{border-style:dashed; background:transparent; justify-content:center;}
   .kj-info, .kj-form{margin-bottom:16px;}
-  .kj-info-g{display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:12px;}
+  .kj-info-g{display:grid; grid-template-columns:2fr 1fr 1fr 1.5fr 1fr; gap:12px; align-items:end;}
   .kj-info-g label{display:flex; flex-direction:column; gap:4px; font-size:.72rem; font-weight:700; color:var(--tinta-2);}
   .kj-info-g label small{font-weight:400;}
   .kj-info-g input, .kj-info-g select{font-size:.86rem; padding:7px 9px; border:1px solid var(--garis); border-radius:8px; font-weight:400; color:var(--tinta);}
@@ -490,6 +490,72 @@
   .uf-kumpul .tbl{flex:0 0 auto;}
   #sbKur{text-overflow:ellipsis;}
   .sb-kerja select{font-size:.8rem;}
+
+/* ===== batch 2026-12-20 (3p) ===== */
+.sampul-rps2 .s-atas-en, .pratinjau .sampul-rps2 .s-atas-en{font-size:13pt; font-style:italic; font-weight:400; margin-top:1mm; color:#333;}
+.sampul-rps2.lanskap .s-atas-en{font-size:12pt;}
+@media print{ #cetak .sampul-rps2.campur{page:sampulPotret;} }
+.b2-orient{display:inline-flex !important; align-items:center; gap:8px; flex-wrap:wrap; margin:0 !important;}
+.b2-orient select{width:auto !important; padding:6px 10px; border:1px solid var(--garis,#d0d7e2); border-radius:8px;}
+.b2-prev{margin:12px 0;} .b2-prev summary{cursor:pointer; font-weight:700;}
+.b2-prev .pratinjau{margin-top:10px; overflow:auto; background:#eef1f5; padding:12px; border-radius:10px;}
+.b2-prev .pratinjau .sampul{background:#fff; margin:0 auto; box-shadow:0 2px 10px rgba(0,0,0,.12);}
+/* kelola pengguna */
+.b2-ku{display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; align-items:start;}
+.b2-ku > section.kartu{padding:18px 20px; margin:0;}
+.b2-ku h3{margin:0 0 12px; font-size:16px;}
+.b2-form{display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; align-items:start;}
+.b2-form > label{display:flex; flex-direction:column; gap:5px; margin:0; font-weight:600; font-size:13px; color:var(--tinta-2,#334);}
+.b2-form input, .b2-form select{width:100% !important; padding:8px 11px; border:1px solid var(--garis,#d0d7e2); border-radius:9px; background:#fff; margin:0 !important; box-sizing:border-box;}
+.b2-form .penuh{grid-column:1 / -1;}
+.b2-aksi{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; justify-content:flex-end;}
+.b2-aksi .tbl{min-width:0; width:auto !important;}
+.b2-peran{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px;}
+.b2-peran .b2-pl{font-weight:600; color:var(--tinta-2,#334); align-self:center;}
+.b2-peran .chip{display:inline-block; padding:4px 10px; border-radius:999px; background:#e8f0fe; color:#1a4fa0; font-size:13px; font-weight:600;}
+.tbl.b2-bahaya{color:#b42318 !important; border-color:#f1b5ae !important; background:#fff !important;}
+.tbl.b2-bahaya:hover{background:#fdecea !important;}
+/* ambang terkunci */
+.b2-kunci{display:block; margin-top:4px; color:#7a5d00; font-size:12.5px;}
+input#batas[disabled]{background:#f3f4f6; cursor:not-allowed;}
+/* grafik banding */
+.b2-grafik{width:100%; max-width:760px; height:auto; display:block; margin:8px 0 4px;}
+.b2-leg{display:flex; flex-wrap:wrap; gap:12px; font-size:13px; margin:4px 0 12px;}
+.b2-leg i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
+/* filter dashboard dosen */
+.dsn-filter{background:#fff; border:1px solid var(--garis,#e2e6ee); border-radius:12px; padding:10px 14px;}
+.b2-sem{margin-left:6px;}
+.b2-semtab td, .b2-semtab th{padding:6px 10px;}
+
+/* ===== 3q: halaman masuk berfoto + hak cipta ===== */
+.masuk-hero{display:none;}
+.auth-latar.mode-masuk{padding:0; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(400px,.85fr); align-items:stretch; background:#F3F6FA;}
+.auth-latar.mode-masuk .masuk-hero{display:block; position:relative; overflow:hidden; min-height:100vh;}
+.mh-foto{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 40%;}
+.mh-tirai{position:absolute; inset:0; background:linear-gradient(180deg,rgba(14,37,64,.15) 0%,rgba(14,37,64,.35) 40%,rgba(14,37,64,.92) 100%),linear-gradient(90deg,rgba(14,37,64,.35),transparent 60%);}
+.mh-isi{position:absolute; left:48px; right:48px; bottom:110px; color:#fff;}
+.mh-label{display:inline-block; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.3); padding:6px 12px; border-radius:999px; backdrop-filter:blur(4px);}
+.mh-isi h1{font-family:var(--font-judul); font-size:2.6rem; line-height:1.1; margin:16px 0 12px; font-weight:600; color:#fff;}
+.mh-isi h1 b{color:#F0C75E;}
+.mh-isi p{max-width:480px; font-size:1rem; line-height:1.55; color:#DCE6F0; margin:0 0 18px;}
+.mh-fitur{list-style:none; padding:0; margin:0; display:flex; flex-wrap:wrap; gap:8px;}
+.mh-fitur li{font-size:.82rem; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); padding:7px 12px; border-radius:10px;}
+.auth-latar.mode-masuk .auth-panel{width:min(440px,90%); margin:auto; padding:40px 0 90px;}
+.auth-latar.mode-masuk .auth-merk{color:var(--biru,#1F3A57); text-align:left;}
+.auth-latar.mode-masuk .auth-merk small{color:#6B7C8F;}
+.auth-latar.mode-masuk .auth-merk b{color:#C99A2E;}
+.auth-latar.mode-masuk .auth-kotak{box-shadow:0 18px 50px rgba(22,50,79,.14); border:1px solid #E4E9EF; padding:32px 34px;}
+#hakCipta{position:fixed; left:16px; bottom:12px; z-index:120; font-size:11px; line-height:1.35; color:#5A6B7D; background:rgba(255,255,255,.85); padding:5px 10px; border-radius:8px; pointer-events:none;}
+body:has(.auth-latar.mode-masuk) #hakCipta{color:#E8EEF5; background:transparent; left:48px; bottom:28px; font-size:12px;}
+body.ada-shell #hakCipta{display:none;}
+.sb-hak{font-size:10.5px; line-height:1.35; color:rgba(255,255,255,.55); padding:8px 16px 12px;}
+@media (max-width:900px){
+  .auth-latar.mode-masuk{grid-template-columns:1fr; overflow:auto;}
+  .auth-latar.mode-masuk .masuk-hero{min-height:300px;}
+  .mh-isi{left:22px; right:22px; bottom:22px;} .mh-isi h1{font-size:1.8rem;} .mh-fitur{display:none;}
+  body:has(.auth-latar.mode-masuk) #hakCipta{color:#5A6B7D; left:16px; bottom:10px;}
+}
+@media print{ #hakCipta, .sb-hak{display:none !important;} }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>

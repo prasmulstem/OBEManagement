@@ -136,7 +136,9 @@
   .tugas-kop h3{font-family:var(--font-judul); font-size:1rem; color:var(--biru); margin:5px 0 0; line-height:1.3;}
   .tugas-meta{font-size:.76rem; color:var(--tinta-2);}
   .tugas-aksi{margin-top:auto; padding-top:4px;}
-  .tugas-aksi .tbl{width:100%;}
+  .tugas-aksi{display:flex; gap:8px; flex-wrap:wrap;}
+  .tugas-aksi .tbl{flex:1 1 auto;}
+  .tugas-aksi .tbl-garis{flex:0 0 auto;}
 
   /* --- Chip status --- */
   .chips{display:flex; flex-wrap:wrap; gap:6px;}
@@ -446,6 +448,48 @@
   .pst-hasil{border:1px solid var(--garis); border-radius:10px; margin:0 0 12px; max-height:240px; overflow:auto;}
   .pst-it{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--garis);}
   .pst-it:last-child{border-bottom:none;}
+
+  /* 3o. laporan pengukuran CPL per angkatan + arsip */
+  .ca-bagian{margin-top:22px; background:#fff; border:1px solid var(--garis); border-radius:14px; padding:18px 20px;}
+  .ca-kepala{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;}
+  .ca-kepala h3{margin:0 0 4px;}
+  .ca-chips{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 14px;}
+  .ca-chip{border:1px solid var(--biru-3); background:#fff; color:var(--biru-2); border-radius:20px; padding:6px 14px; font-weight:600; cursor:pointer; font-family:inherit;}
+  .ca-chip.aktif{background:var(--biru-2); color:#fff; border-color:var(--biru-2);}
+  .ca-ringkas{font-size:.9rem; line-height:1.6; margin:0 0 12px;}
+  .ca-stat{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:14px;}
+  .ca-stat > div{background:#F4F7FA; border:1px solid var(--garis); border-radius:10px; padding:10px 12px;}
+  .ca-stat b{display:block; font-size:1.35rem; color:var(--biru);}
+  .ca-stat span{font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--tinta-2);}
+  .ca-sub{margin:18px 0 8px; color:var(--biru); font-size:.95rem;}
+  .ca-tren.naik{color:#226B43; font-weight:700;} .ca-tren.turun{color:#9A3127; font-weight:700;} .ca-tren.tetap{color:var(--tinta-2);}
+  .ca-reklist{list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px;}
+  .ca-rek{border-left:4px solid #9FB3C8; background:#F7F9FB; border-radius:8px; padding:9px 12px; font-size:.86rem; line-height:1.5;}
+  .ca-rek b{display:block; margin-bottom:2px;}
+  .ca-rek.kritis{border-color:#B4433B; background:#FBEDEB;} .ca-rek.perhatian{border-color:#C99117; background:#FDF7E6;}
+  .ca-rek.baik{border-color:#2E8B57; background:#EAF6EF;}
+  .ca-lvl{float:right; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--tinta-2); font-weight:700;}
+  .lap-tabel td.c, .lap-tabel th.c{text-align:center;}
+  .ars-kop{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;}
+  .ars-kop h3{margin:0;} .ars-kop > span{font-size:.82rem; color:var(--tinta-2); display:flex; gap:6px; align-items:center; flex-wrap:wrap;}
+  .ars-klik{cursor:pointer;} .ars-klik:hover{outline:2px solid var(--biru-3);}
+  #cetak .ca-ringkas{font-size:9.5pt;} #cetak .ca-stat{grid-template-columns:repeat(5,1fr); gap:6px;}
+  #cetak .ca-stat > div{padding:5px 7px;} #cetak .ca-stat b{font-size:12pt;}
+  #cetak .ca-sub{font-size:10pt; margin:10px 0 5px;} #cetak .ca-rek{font-size:8.5pt; padding:5px 8px; break-inside:avoid;}
+  #cetak .ca-reklist{gap:4px;} #cetak .lap-ket{font-size:8pt;}
+  #cetak .capai{color:#226B43; font-weight:700;} #cetak .gagal{color:#9A3127; font-weight:700;}
+
+  /* 3n. perbaikan uji pengguna */
+  .auth-kotak label.tbl, label.tbl{display:inline-flex !important; align-items:center; margin:0 !important; font-size:.85rem; color:var(--biru-2); line-height:1.2; vertical-align:middle;}
+  .mode-shell .sb-main label.tbl{font-size:inherit;}
+  td.krk-nama{min-width:300px;}
+  td.krk-nama input{min-width:280px;}
+  input[data-fokus^="nm-"]{min-width:190px;}
+  .uf-kumpul{display:flex; align-items:center; justify-content:space-between; gap:18px; border-left:4px solid var(--emas);}
+  .uf-kumpul p{font-size:.86rem; color:var(--tinta-2); margin:4px 0 0;}
+  .uf-kumpul .tbl{flex:0 0 auto;}
+  #sbKur{text-overflow:ellipsis;}
+  .sb-kerja select{font-size:.8rem;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>

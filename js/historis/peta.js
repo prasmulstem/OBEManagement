@@ -62,7 +62,7 @@
   /* RLS hanya mengizinkan pemilik atau Admin mengubah portofolio. Yang tidak bisa diubah dihitung sebagai "tertunda". */
   H.terapkanPeta = async cc => {
     const hasil = { n: 0, tertunda: 0 };
-    for (const p of H.ctx.pf.filter(x => x.historis.ccId === cc.id)) {
+    for (const p of H.ctx.pf.filter(x => x.historis.ccId === cc.id && !x.historis.lengkap)) {
       const lama = (await H.data(_sb.from("portfolios").select("data").eq("id", p.id).single())).data, id = lama.identitas;
       const data = H.susunPortofolio({ cc, prog: H.ctx.prog, peta: cc.rancangan.petaAsesmen, mhs: H.nilaiDariPortofolio(lama), tahun: id.tahun, semester: id.semester,
         kelas: id.kelas, dosen: id.dosen, kunci: p.historis.kunci, berkas: p.historis.berkas, bobot: p.historis.bobotBerkas, bobotDari: p.historis.bobotDari, huruf: p.historis.huruf, ambang: lama.evaluasi.batasCapaian });
@@ -73,7 +73,7 @@
   };
   const kabarHitung = r => (r.n ? `, ${r.n} kelas dihitung ulang` : "") + (r.tertunda ? `, ${r.tertunda} kelas menunggu dihitung ulang oleh Admin STEM` : "");
   /* Kelas yang nilainya masih memakai versi peta lama. */
-  const usang = () => H.ctx.ccs.filter(c => H.statusPeta(c) !== "belum" && H.ctx.pf.some(p => p.historis.ccId === c.id && p.historis.versiPeta !== (c.rancangan.petaAsesmen.diperbarui || "")));
+  const usang = () => H.ctx.ccs.filter(c => H.statusPeta(c) !== "belum" && H.ctx.pf.some(p => p.historis.ccId === c.id && !p.historis.lengkap && p.historis.versiPeta !== (c.rancangan.petaAsesmen.diperbarui || "")));
   H.hitungUlang = async () => {
     const t = { n: 0, tertunda: 0 };
     try { for (const cc of usang()) { const r = await H.terapkanPeta(cc); t.n += r.n; t.tertunda += r.tertunda; } toast("Selesai" + kabarHitung(t)); } catch (e) { toast("Gagal: " + e.message); }

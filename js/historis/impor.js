@@ -146,6 +146,7 @@
       g.tanpaNilai = kel.tanpaNilai.filter(m => { const x = ctx.mhs.get(m.nim); return x && x.program_id === ctx.prog.id; }).length;
       g.belumLengkap = ["uts", "uas", "tugas"].filter(k => mhs.length > 2 && mhs.some(m => m.nilai[k] !== null) && mhs.every(m => !m.nilai[k]) && (!kel.bobot || kel.bobot[k] > 0 || kel.bobotDari !== "berkas"));
       if (g.belumLengkap.length) g.pilih = false;
+      if (kel.portofolio) { g.tamu = milik.length < lain.length; H.siapkanCpl(g, cc); g.ringkas = H.asesmenKosong(kel.portofolio).length > 0; }   // ada asesmen yang belum diisi: masuk per komponen
       if (cc) lengkapiPeriode(g, cc);
       return g;
     });
@@ -161,7 +162,7 @@
     if (!g.mhs.length) m.push(["x", "Tidak ada NIM yang terdaftar di prodi ini"]);
     else if (!g.kurId) m.push(["x", "Angkatan mahasiswa di luar kurikulum 2021–2025"]);
     else if (!cc) m.push(["x", `Tidak ada di kurikulum: ${[g.asal.kode, g.asal.nama].filter(Boolean).join(" ") || "MK tanpa nama"}. Pilih padanannya atau biarkan`]);
-    else if (!cc.cpl.length) m.push(["x", "MK belum dipetakan ke CPL"]);
+    else if (!cc.cpl.length && !g.asal.portofolio) m.push(["x", "MK belum dipetakan ke CPL"]);
     if (!g.tahun || !g.semester) m.push(["x", "Isi tahun akademik dan semester"]);
     if (new Set(g.mhs.map(x => x.nim)).size < g.mhs.length) m.push(["x", "Ada NIM ganda dalam kelas ini"]);
     if (g.perkiraan) m.push(["i", "Semester diperkirakan dari angkatan"]);
@@ -169,6 +170,9 @@
     if (g.lama) m.push(["i", `${g.lama} mahasiswa angkatan sebelum 2021, dilewati`]);
     if (g.tanpaNilai) m.push(["i", `${g.tanpaNilai} mahasiswa belum punya nilai komponen, dilewati`]);
     if (g.belumLengkap.length) m.push(["i", `Nilai ${g.belumLengkap.map(k => ({ tugas: "Tugas", uts: "UTS", uas: "UAS" })[k]).join(" dan ")} semua 0, kemungkinan belum diisi`]);
+    if (g.asal.portofolio) { if (cc) m.push(...H.masalahPortofolio(g, cc)); return m; }
+    const sudah = cc ? H.nimPortofolio(cc.id, `${g.tahun} ${g.semester}`) : new Set(), dobel = g.mhs.filter(x => sudah.has(x.nim)).length;
+    if (dobel) m.push(["i", `${dobel} mahasiswa sudah punya portofolio lengkap dari dosen, nilai SAP-nya dilewati`]);
     if (!g.asal.bobot) m.push(["i", "Berkas tidak memuat bobot, memakai bobot di peta asesmen"]);
     else if (g.asal.bobotDari !== "berkas") m.push(["i", `Bobot: ${g.asal.bobotDari}`]);
     if (cc && g.asal.nama && H.normNamaMk(g.asal.nama) !== H.normNamaMk(H.namaMk(cc))) m.push(["i", `Nama di berkas: ${g.asal.nama}`]);
@@ -199,13 +203,13 @@
         <td><input class="hs-th" aria-label="Tahun akademik" placeholder="2021/2022" value="${esc(g.tahun)}" onchange="CplHistoris.ubahGrup(${i},'tahun',this.value)">
           <select aria-label="Semester" onchange="CplHistoris.ubahGrup(${i},'semester',this.value)"><option value="">Semester</option>${["Ganjil", "Genap", "Pendek"].map(s => `<option ${s === g.semester ? "selected" : ""}>${s}</option>`).join("")}</select></td>
         <td><input class="hs-kl" aria-label="Kelas" value="${esc(g.kelas)}" onchange="CplHistoris.ubahGrup(${i},'kelas',this.value)"></td>
-        <td>${g.mhs.length} mhs<div class="sel-sub">${esc(komp(g))}${b ? `<br>Bobot ${b.tugas || 0}/${b.uts || 0}/${b.uas || 0}` : ""}</div></td>
-        <td>${m.map(x => `<div class="hs-${x[0]}">${esc(x[1])}</div>`).join("")}${ada ? '<div class="hs-i">Sudah pernah diimpor, akan diperbarui</div>' : ""}${m.length || ada ? "" : "Siap"}</td></tr>`;
+        <td>${g.mhs.length} mhs<div class="sel-sub">${g.asal.portofolio ? (g.ringkas ? "Portofolio, 3 komponen" : `Portofolio lengkap, ${g.asal.portofolio.asesmen.length} asesmen`) : esc(komp(g))}${b ? `<br>Bobot ${b.tugas || 0}/${b.uts || 0}/${b.uas || 0}` : ""}</div></td>
+        <td>${m.map(x => `<div class="hs-${x[0]}">${esc(x[1])}</div>`).join("")}${ada ? '<div class="hs-i">Sudah pernah diimpor, akan diperbarui</div>' : ""}${m.length || ada ? "" : "Siap"}${g.asal.portofolio ? H.pilihanCpl(g, i) : ""}</td></tr>`;
     }).join("");
     H.isi(`<div class="kartu"><h4 class="sec-judul">1. Pilih berkas nilai</h4>
-        <p class="lap-ket">Pilih folder nilai dari SharePoint sekaligus. Ekspor SAP "Nilai dan bobot" langsung dikenali. Berkas lain cukup punya kolom NIM serta Tugas, UTS, dan UAS (atau nilai akhir).</p>
+        <p class="lap-ket">Pilih folder nilai dari SharePoint sekaligus. Ekspor SAP "Nilai dan bobot" langsung dikenali. Portofolio dosen (.json) masuk utuh dengan semua asesmennya. Berkas lain cukup punya kolom NIM serta Tugas, UTS, dan UAS (atau nilai akhir).</p>
         <div class="a2-filter"><label class="tbl tbl-utama krk-impor">Pilih folder<input type="file" webkitdirectory multiple hidden onchange="CplHistoris.pilihBerkas(this)"></label>
-          <label class="tbl tbl-garis krk-impor">Pilih berkas Excel<input type="file" accept=".xlsx,.xls,.csv,.json" multiple hidden onchange="CplHistoris.pilihBerkas(this)"></label>
+          <label class="tbl tbl-garis krk-impor">Pilih berkas Excel atau JSON<input type="file" accept=".xlsx,.xls,.csv,.json" multiple hidden onchange="CplHistoris.pilihBerkas(this)"></label>
           <button class="tbl tbl-garis" onclick="CplHistoris.templat()">Unduh templat</button><span id="hsProgres"></span></div></div>
       ${wz.pesan.length ? `<div class="auth-info" style="display:block"><b>${wz.judulPesan || `${wz.pesan.length} catatan`}</b><br>${wz.pesan.slice(0, 15).map(esc).join("<br>")}${wz.pesan.length > 15 ? "<br>…" : ""}</div>` : ""}
       ${wz.lewat ? `<p class="lap-ket">${wz.lewat} kelas tanpa mahasiswa ${esc(H.prodi)} angkatan 2021 ke atas tidak ditampilkan.</p>` : ""}
@@ -214,13 +218,20 @@
         <div class="b2-aksi"><button class="tbl tbl-utama" id="hsSimpan" onclick="CplHistoris.simpanImpor()" ${siap.length ? "" : "disabled"}>Simpan ${siap.length} kelas ${esc(H.prodi)}</button>
           ${H.admin() ? '<button class="tbl tbl-garis" onclick="CplHistoris.simpanSemuaProdi()">Simpan semua prodi sekaligus</button>' : ""}</div>` : ""}`);
   };
-  H.ubahGrup = (i, k, v) => { const g = wz.grup[i]; g[k] = typeof v === "string" ? v.trim() : v; if (k === "ccId") { const cc = H.ctx.ccs.find(c => c.id === v); if (cc) lengkapiPeriode(g, cc); } if (k === "tahun" || k === "semester") g.perkiraan = false; H.render(); };
+  H.ubahGrup = (i, k, v) => { const g = wz.grup[i]; g[k] = typeof v === "string" ? v.trim() : v; if (k === "ccId") { const cc = H.ctx.ccs.find(c => c.id === v); if (g.asal.portofolio) H.siapkanCpl(g, cc); if (cc) lengkapiPeriode(g, cc); } if (k === "tahun" || k === "semester") g.perkiraan = false; H.render(); };
+  H.ubahCpl = (i, j, kode) => { const g = wz.grup[i], id = g.asal.portofolio.cpl[j].id; g.petaCpl[id] = kode; g.raguCpl = g.raguCpl.filter(x => x !== id); H.render(); };
   H.pilihBerkas = async input => {
     const peta = [...input.files].find(f => /^peta-rps.*\.json$/i.test(f.name));
     if (peta) { try { H.pasangPetaRps(JSON.parse(await peta.text())); } catch (e) { toast("peta-rps.json tidak terbaca: " + e.message); } }
+    const json = [...input.files].filter(f => /\.json$/i.test(f.name) && f !== peta);
     const berkas = [...input.files].filter(f => /\.(xlsx?|csv)$/i.test(f.name) && !f.name.startsWith("~$")); input.value = "";
-    if (!berkas.length) { toast("Tidak ada berkas Excel di pilihan ini"); return; }
+    if (!berkas.length && !json.length) { toast("Tidak ada berkas Excel atau portofolio di pilihan ini"); return; }
     wz.mentah = []; wz.pesan = []; wz.judulPesan = "";
+    for (const f of json) {
+      try { const d = JSON.parse(await f.text()); if (H.adalahPortofolio(d)) wz.mentah.push(H.kelompokPortofolio(d, f.name)); else wz.pesan.push(`${f.name}: bukan portofolio dari aplikasi ini`); }
+      catch (e) { wz.pesan.push(`${f.name}: tidak terbaca (${e.message})`); }
+    }
+    if (wz.mentah.length) { try { await H.muatAkunDosen(); } catch (e) { wz.pesan.push("Daftar akun dosen tidak terbaca: " + e.message); } }
     for (let i = 0; i < berkas.length; i++) {
       const p = document.getElementById("hsProgres"); if (p) p.textContent = `Membaca ${i + 1} dari ${berkas.length}…`;
       try {
@@ -242,6 +253,9 @@
     XLSX.writeFile(wb, "Templat_Nilai_Historis.xlsx");
   };
   H.simpanSatu = async g => {
+    if (g.asal.portofolio) return H.simpanPortofolio(g);
+    const sudah = H.nimPortofolio(g.ccId, `${g.tahun} ${g.semester}`);
+    if (sudah.size) { g.mhs = g.mhs.filter(m => !sudah.has(m.nim)); if (!g.mhs.length) return; }
     const cc = H.ctx.ccs.find(c => c.id === g.ccId), term = `${g.tahun} ${g.semester}`, kunci = H.kunci(cc.id, term, g.kelas), kur = H.ctx.curs.find(c => c.id === cc.curriculum_id);
     if (H.statusPeta(cc) === "belum") await H.simpanPeta(cc, H.petaUntuk(cc));
     const data = H.susunPortofolio({ cc, prog: H.ctx.prog, peta: cc.rancangan.petaAsesmen, mhs: g.mhs, tahun: g.tahun, semester: g.semester, kelas: g.kelas, kunci, berkas: g.asal.berkas, bobot: g.asal.bobot, bobotDari: g.asal.bobotDari, huruf: Object.fromEntries(g.mhs.filter(m => m.huruf).map(m => [m.nim, m.huruf])), ambang: kur && kur.ambang_capaian });
@@ -256,7 +270,7 @@
     const kunci = daftar.map(g => H.kunci(g.ccId, `${g.tahun} ${g.semester}`, g.kelas)), gagal = []; let ok = 0;
     /* Dua kode berbeda bisa menuju satu MK di semester yang sama; bedakan kelasnya agar tidak saling menimpa. */
     daftar.forEach((g, i) => { let n = 0; while (kunci.indexOf(kunci[i]) !== i) { g.kelas = String.fromCharCode(66 + n++); kunci[i] = H.kunci(g.ccId, `${g.tahun} ${g.semester}`, g.kelas); } });
-    for (const g of daftar) {
+    for (const g of [...daftar].sort((a, b) => !!b.asal.portofolio - !!a.asal.portofolio)) {   // portofolio lengkap dulu, baru nilai SAP
       kabar(ok + gagal.length + 1, daftar.length);
       try { await H.simpanSatu(g); ok++; g.selesai = true; } catch (e) { gagal.push(`${g.asal.kode} ${g.asal.nama} ${g.tahun} ${g.semester}: ${e.message}`); }
     }

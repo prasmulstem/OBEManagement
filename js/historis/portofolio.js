@@ -7,7 +7,7 @@
   const angkaSemester = s => /genap/i.test(s) ? "Genap" : /pendek|antara/i.test(s) ? "Pendek" : /ganjil/i.test(s) ? "Ganjil" : "";
 
   H.kelompokPortofolio = (d, berkas) => {
-    const i = d.identitas, akhir = new Map(lapOlah([{ data: JSON.parse(JSON.stringify(d)) }])[0].mhs.map(m => [m.nim, m.na]));
+    const i = d.identitas, akhir = new Map(H.lapOlahAsli([{ data: JSON.parse(JSON.stringify(d)) }])[0].mhs.map(m => [m.nim, m.na]));
     return { kode: i.kode || "", nama: i.mk || "", kelas: String(i.kelas || "A").trim(), tahun: H.bacaPeriode(i.tahun).tahun, semester: angkaSemester(i.semester), petunjuk: [], berkas, bobot: null, ditolak: 0, tanpaNilai: [], portofolio: d,
       mhs: d.mahasiswa.map(m => ({ nim: String(m.nim || "").trim(), nama: m.nama, nilai: { tugas: null, uts: null, uas: null, akhir: akhir.get(String(m.nim || "").trim()) }, huruf: "" })) };
   };
@@ -87,11 +87,12 @@
 
   /* ---------- Nilai SAP dan portofolio lengkap untuk mahasiswa, MK, dan semester yang sama ---------- */
   const semesterMk = (ccId, term) => H.ctx.pf.filter(p => p.historis.ccId === ccId && p.historis.kunci.split("|")[1] === term);
-  H.nimPortofolio = (ccId, term) => new Set(semesterMk(ccId, term).filter(p => p.historis.lengkap).flatMap(p => p.historis.nim));
-  /* Keluarkan mahasiswa itu dari kelas SAP; kelas SAP yang menjadi kosong dihapus. Mengembalikan huruf resminya. */
-  const bacaSap = async (ccId, term, nim) => {
+  H.nimPortofolio = (ccId, term, denganBkd) => new Set(semesterMk(ccId, term).filter(p => p.historis.lengkap || (denganBkd && p.historis.bkd)).flatMap(p => p.historis.nim));
+  H.adaNilaiSap = (ccId, term) => semesterMk(ccId, term).some(p => !p.historis.lengkap && !p.historis.bkd);
+  /* Keluarkan mahasiswa itu dari kelas SAP (dan BKD bila diminta); kelas yang menjadi kosong dihapus. Mengembalikan huruf resminya. */
+  H.bacaSap = async (ccId, term, nim, denganBkd) => {
     const huruf = {}, kelas = [];
-    for (const p of semesterMk(ccId, term).filter(x => !x.historis.lengkap)) {
+    for (const p of semesterMk(ccId, term).filter(x => !x.historis.lengkap && (denganBkd || !x.historis.bkd))) {
       const data = (await H.data(_sb.from("portfolios").select("data").eq("id", p.id).single())).data;
       const sisa = data.mahasiswa.filter(m => !nim.has(m.nim)); if (sisa.length === data.mahasiswa.length) continue;
       Object.entries(p.historis.huruf || {}).forEach(([n, h]) => { if (nim.has(n)) huruf[n] = h; });
@@ -99,14 +100,15 @@
     }
     return { huruf, kelas };
   };
-  const lepasDariSap = async kelas => {
+  H.lepasDariSap = async kelas => {
     for (const { p, data, sisa } of kelas) {
       if (!sisa.length) {
         if (!(await H.data(_sb.from("portfolios").delete().eq("id", p.id).select("id"))).length) throw new Error("portofolio tersimpan, tetapi kelas SAP yang sama hanya bisa dihapus Admin STEM");
-        H.ctx.pf.splice(H.ctx.pf.indexOf(p), 1); continue;
+        const i = H.ctx.pf.indexOf(p); if (i >= 0) H.ctx.pf.splice(i, 1); continue;
       }
       const tetap = new Set(sisa.map(m => m.nim));
       data.mahasiswa = sisa; data.historis = Object.assign({}, data.historis, { angkatan: H.hitungAngkatan(sisa), huruf: Object.fromEntries(Object.entries(data.historis.huruf || {}).filter(([n]) => tetap.has(n))) });
+      if (data.historis.nim) data.historis.nim = [...tetap];
       if (!(await H.data(_sb.from("portfolios").update({ data }).eq("id", p.id).select("id"))).length) throw new Error("portofolio tersimpan, tetapi kelas SAP yang sama hanya bisa diperbarui Admin STEM");
       p.historis = data.historis;
     }
@@ -114,7 +116,7 @@
 
   H.simpanPortofolio = async g => {
     const cc = H.ctx.ccs.find(c => c.id === g.ccId), term = `${g.tahun} ${g.semester}`, kunci = H.kunci(cc.id, term, g.kelas), kur = H.ctx.curs.find(c => c.id === cc.curriculum_id);
-    const sap = await bacaSap(cc.id, term, new Set(g.mhs.map(m => m.nim))), lama = H.ctx.pf.find(p => p.historis.kunci === kunci && p.historis.lengkap);
+    const sap = await H.bacaSap(cc.id, term, new Set(g.mhs.map(m => m.nim)), true), lama = H.ctx.pf.find(p => p.historis.kunci === kunci && p.historis.lengkap);
     const data = H.sesuaikanPortofolio(g.ringkas ? H.ringkasPortofolio(g.asal.portofolio) : g.asal.portofolio, { cc, petaCpl: g.petaCpl, tamu: g.tamu, mhs: g.mhs, tahun: g.tahun, semester: g.semester, kelas: g.kelas, kunci, berkas: g.asal.berkas, ambang: kur && kur.ambang_capaian,
       huruf: Object.assign({}, lama && lama.historis.huruf, sap.huruf) });
     const baris = { judul: `${H.namaMk(cc)} — ${H.kodeMk(cc)} (${term}, ${g.kelas})`, mk: H.namaMk(cc), kode: H.kodeMk(cc), tahun: g.tahun, kelas: g.kelas, academic_year: g.tahun, semester: g.semester, term, data, status: "final" };
@@ -129,10 +131,10 @@
       if (!(await H.data(_sb.from("portfolios").update(baris).eq("id", lama.id).select("id"))).length) throw new Error("diimpor akun lain, hanya Admin STEM yang bisa memperbarui");
       lama.historis = data.historis;
     } else {
-      const baru = await H.data(_sb.from("portfolios").insert(Object.assign({ owner: H.admin() ? dosen || H.ctx.pemilik : _profile.id, program_id: H.ctx.prog.id, kind: "course" }, baris)).select("id,owner,program_id,judul,term").single());
+      const baru = await H.data(_sb.from("portfolios").insert(Object.assign({ owner: H.admin() ? dosen || H.ctx.pemilik : _profile.id, program_id: H.ctx.prog.id, kind: "course" }, baris)).select("id,owner,program_id,judul,mk,term").single());
       H.ctx.pf.push(Object.assign(baru, { historis: data.historis }));
     }
-    await lepasDariSap(sap.kelas);
+    await H.lepasDariSap(sap.kelas);
   };
 
   /* ---------- Catatan dan pilihan CPL di tabel impor ---------- */
@@ -147,7 +149,7 @@
     if (g.raguCpl.length) m.push(["i", `${g.raguCpl.join(", ")} tidak ada persis di kurikulum, padanannya perlu dicek`]);
     if (g.lain && !g.tamu) m.push(["i", `${g.lain} mahasiswa prodi lain masuk ke laporan prodinya, pakai tombol Simpan semua prodi sekaligus`]);
     if (H.admin()) m.push(["i", H.akunDosen(d) ? `Masuk ke akun ${d.identitas.dosen}` : `Akun ${d.identitas.dosen || "dosen"} tidak ditemukan, disimpan di akun Kaprodi`]);
-    if (cc && semesterMk(cc.id, term).some(p => !p.historis.lengkap)) m.push(["i", "Menggantikan nilai SAP mahasiswa yang sama"]);
+    if (cc && semesterMk(cc.id, term).some(p => !p.historis.lengkap)) m.push(["i", "Menggantikan nilai SAP atau BKD mahasiswa yang sama"]);
     return m;
   };
   H.pilihanCpl = (g, i) => {

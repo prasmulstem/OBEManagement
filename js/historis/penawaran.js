@@ -61,7 +61,7 @@
     const pilihan = i => `<select aria-label="Dosen ${esc(i)}" onchange="CplHistoris.setInisial('${esc(i)}',this.value)"><option value="">Belum ada akunnya</option>${dosen.map(d => `<option value="${d.id}" ${pn.peta[i] === d.id ? "selected" : ""}>${esc(d.nama)}</option>`).join("")}</select>`;
     const baris = pn.baris.map((b, i) => `<tr><td><input type="checkbox" aria-label="Masukkan baris ini" ${b.pilih ? "checked" : ""} onchange="CplHistoris.pilihBarisPenawaran(${i},this.checked)"></td><td>${esc(b.prodi)} ${b.angkatan}${b.kelas ? " " + b.kelas : ""}</td>
       <td><b>${esc(b.kode)}</b> ${esc(b.nama)}</td><td>${b.sks}</td><td>${esc(b.semester)}</td><td>${esc(b.inisial.join(", "))}</td><td>${b.catatan.map(c => `<div class="hs-i">${esc(c)}</div>`).join("")}${b.hasil ? `<div>${esc(b.hasil)}</div>` : ""}</td></tr>`).join("");
-    H.isi(`${pn.susunan ? `<div class="kartu"><h4 class="sec-judul">2. Tentang susunan ini</h4><p class="lap-ket">Dosen belum ditentukan, isi lewat menu Penugasan setelah disimpan. MK tanpa nomor semester (umumnya MK pilihan) tidak ikut, tambahkan lewat menu MK berjalan bila dibuka.</p>${pn.kosong.length ? `<p class="lap-ket">Tidak ada MK: ${esc(pn.kosong.join("; "))}.</p>` : ""}</div>` : `<div class="kartu"><h4 class="sec-judul">2. Cocokkan inisial dosen</h4><p class="lap-ket">Tebakan diambil dari nama akun dosen, jadi cek dulu. Inisial tanpa akun tetap bisa disimpan. MK-nya masuk ke MK berjalan tanpa dosen.</p>
+    H.isi(`${pn.susunan ? `<div class="kartu"><h4 class="sec-judul">2. Tentang susunan ini</h4><p class="lap-ket">Dosen belum ditentukan, isi lewat menu Penugasan setelah disimpan. MK pilihan tidak dicentang, centang yang memang dibuka.</p>${pn.kosong.length ? `<p class="lap-ket">Tidak ada MK: ${esc(pn.kosong.join("; "))}.</p>` : ""}</div>` : `<div class="kartu"><h4 class="sec-judul">2. Cocokkan inisial dosen</h4><p class="lap-ket">Tebakan diambil dari nama akun dosen, jadi cek dulu. Inisial tanpa akun tetap bisa disimpan. MK-nya masuk ke MK berjalan tanpa dosen.</p>
         <div class="hs-dosen">${inisial.map(i => `<label><b>${esc(i)}</b>${pilihan(i)}</label>`).join("")}</div></div>`}
       <h4 class="sec-judul">3. Periksa lalu simpan</h4><p class="lap-ket">${pn.susunan ? "" : "MK baru ditambahkan ke Kurikulum 2026 tiap prodi (status draf bila kurikulumnya belum ada). "}MK, semester, dan penugasan yang sudah ada tidak digandakan.</p>
       <div class="lap-scroll"><table class="auth-tabel a2-tabel"><thead><tr><th></th><th>Kelas</th><th>Mata kuliah</th><th>SKS</th><th>Semester</th><th>Dosen</th><th>Catatan</th></tr></thead><tbody>${baris}</tbody></table></div>
@@ -77,14 +77,16 @@
       const semua = async buat => { const r = await a3Semua(buat); if (r.error) throw new Error(r.error.message); return r.data; };
       const [prog, kur, ccs, mhs] = await Promise.all([H.data(_sb.from("programs").select("id,code").order("code")), H.data(_sb.from("curricula").select("id,program_id,era,start_year,end_year,status").eq("era", "2021_2025")),
         semua(() => _sb.from("curriculum_courses").select(`id,code,sks,semester,is_elective,curriculum_id,rancangan,${CC_FK}(id,name,code)`).order("id")), semua(() => _sb.from("students").select("nim,program_id,cohort_year,status").eq("status", "aktif").order("nim"))]);
+      H.tandaiSemua(ccs); const semesterOpsi = c => (H.slotUntuk(c, ccs.filter(x => x.curriculum_id === c.curriculum_id)) || {}).semester;
       const baris = [], kosong = [], tahun = `${th}/${th + 1}`;
       prog.forEach(p => [2023, 2024, 2025].forEach(a => {
         if (!mhs.some(m => m.program_id === p.id && m.cohort_year === a)) return;
         const k = kur.find(c => c.program_id === p.id && c.status !== "archived" && c.start_year <= a && (!c.end_year || a <= c.end_year));
         ["Ganjil", "Genap"].forEach((semester, i) => {
-          const n = 2 * (th - a) + i + 1, d = k ? ccs.filter(c => c.curriculum_id === k.id && c.semester === n && !c.is_elective) : [];
+          const n = 2 * (th - a) + i + 1, d = k ? ccs.filter(c => c.curriculum_id === k.id && c.semester === n && !c.is_elective && !c.slot && !c.opsi) : [];
           if (!d.length) kosong.push(`${p.code} ${a} semester ${n}`);
           d.sort((x, y) => H.kodeMk(x).localeCompare(H.kodeMk(y))).forEach(cc => baris.push({ prodi: p.code, cc, kode: H.kodeMk(cc), nama: H.namaMk(cc), sks: cc.sks || 0, tahun, semester, term: `${tahun} ${semester}`, angkatan: a, kelas: "", inisial: [], catatan: [`Semester ${n}`], pilih: true }));
+          (k ? ccs.filter(c => c.curriculum_id === k.id && c.opsi && semesterOpsi(c) === n) : []).forEach(cc => baris.push({ prodi: p.code, cc, kode: H.kodeMk(cc), nama: H.namaMk(cc), sks: cc.sks || 0, tahun, semester, term: `${tahun} ${semester}`, angkatan: a, kelas: "", inisial: [], catatan: [`Semester ${n}, MK pilihan. Centang bila dibuka`], pilih: false }));
         });
       }));
       if (!baris.length) throw new Error("tidak ada MK bersemester di kurikulum 2021–2025");

@@ -12,10 +12,10 @@
   /* Yang diisi otomatis: belum ada peta, atau masih usulan merata padahal kini ada RPS-nya. Peta yang disahkan tidak disentuh. */
   const petaBaru = cc => { const lama = cc.rancangan; cc.rancangan = Object.assign({}, lama, { petaAsesmen: null }); const p = H.petaUntuk(cc); cc.rancangan = lama; return p; };
   const perluIsi = () => H.ctx.ccs.filter(c => { const s = H.statusPeta(c);
-    return c.cpl.length && (s === "belum" || (s === "usulan" && !c.rancangan.petaAsesmen.dari && H.rpsBerkasUntuk(c).length > 0)); });
+    return !c.slot && c.cpl.length && (s === "belum" || (s === "usulan" && !c.rancangan.petaAsesmen.dari && H.rpsBerkasUntuk(c).length > 0)); });
 
   H.layar.peta = () => {
-    const mk = H.mkKur(), isiAda = perluIsi().length, jml = s => mk.filter(c => H.statusPeta(c) === s).length;
+    const mk = H.mkKur().filter(c => !c.slot), isiAda = perluIsi().length, jml = s => mk.filter(c => H.statusPeta(c) === s).length;
     const tanpaCpl = H.ctx.ccs.filter(c => !c.cpl.length && H.cplUsulan(c).length);
     const baris = mk.map(cc => {
       const st = H.statusPeta(cc), p = st === "belum" ? null : cc.rancangan.petaAsesmen;
@@ -24,8 +24,9 @@
         <td>${H.lencana(st)}${p && p.dari ? `<div class="sel-sub">${esc(p.dari)}</div>` : ""}</td>
         <td class="a2-aksi">${cc.cpl.length ? `<button class="tbl tbl-garis" onclick="CplHistoris.suntingPeta('${cc.id}')">${p ? "Cek" : "Isi"}</button>` : ""}</td></tr>`;
     }).join("");
-    H.isi(`<p class="lap-ket">Peta diambil dari RPS yang nama MK-nya sama. Bila RPS belum ada, sistem membuat usulan merata. Kaprodi mengesahkan tiap peta sebelum laporan dipakai resmi.</p>
+    H.isi(`<p class="lap-ket">Peta diambil dari RPS yang nama MK-nya sama. Punya RPS baru? Unggah PDF, Word, atau JSON portofolionya, lalu periksa hasilnya sebelum disimpan. Bila RPS belum ada, nilai dibagi rata ke semua CPL yang dibebankan ke MK itu. Kaprodi mengesahkan tiap peta sebelum laporan dipakai resmi.</p>
       <div class="a2-filter"><label class="tbl tbl-garis krk-impor">${H.rpsBerkas.length ? `${H.rpsBerkas.length} peta RPS dimuat` : "Muat peta-rps.json"}<input type="file" accept=".json" hidden onchange="CplHistoris.muatPetaRps(this)"></label>
+        <label class="tbl tbl-garis krk-impor">Unggah RPS<input type="file" accept=".pdf,.docx,.json" multiple hidden onchange="CplHistoris.unggahRps(this)"></label><span id="hsProgresRps"></span>
         <button class="tbl tbl-utama" onclick="CplHistoris.isiOtomatis()" ${isiAda ? "" : "disabled"}>Isi otomatis ${isiAda} MK</button>
         <button class="tbl tbl-garis" onclick="CplHistoris.sahkanRps()" ${jml("rps") ? "" : "disabled"}>Sahkan ${jml("rps")} peta dari RPS</button>
         ${tanpaCpl.length ? `<button class="tbl tbl-garis" onclick="CplHistoris.pakaiCplRps()">Isi CPL ${tanpaCpl.length} MK dari RPS</button>` : ""}
@@ -35,8 +36,8 @@
   };
 
   /* CPL yang disebut RPS untuk MK yang belum punya pemetaan CPL di kurikulum (mis. seluruh kurikulum AIR). */
-  H.cplUsulan = cc => {
-    const o = H.rpsBerkasUntuk(cc)[0]; if (!o) return [];
+  H.cplUsulan = (cc, rps) => {
+    const o = rps || H.rpsBerkasUntuk(cc)[0]; if (!o) return [];
     const kode = [...new Set(o.cpmk.flatMap(c => c.cplIds))].filter(k => o.prodi === H.ctx.prog.code || H.cplBersama(k));
     return kode.map(k => H.ctx.cpl.find(c => c.code === k && c.curriculum_id === cc.curriculum_id) || H.ctx.cpl.find(c => c.code === k && !c.curriculum_id)).filter(Boolean);
   };
@@ -65,13 +66,13 @@
     for (const p of H.ctx.pf.filter(x => x.historis.ccId === cc.id && !x.historis.lengkap)) {
       const lama = (await H.data(_sb.from("portfolios").select("data").eq("id", p.id).single())).data, id = lama.identitas;
       const data = H.susunPortofolio({ cc, prog: H.ctx.prog, peta: cc.rancangan.petaAsesmen, mhs: H.nilaiDariPortofolio(lama), tahun: id.tahun, semester: id.semester,
-        kelas: id.kelas, dosen: id.dosen, kunci: p.historis.kunci, berkas: p.historis.berkas, bobot: p.historis.bobotBerkas, bobotDari: p.historis.bobotDari, huruf: p.historis.huruf, ambang: lama.evaluasi.batasCapaian });
+        kelas: id.kelas, dosen: id.dosen, bkd: p.historis.bkd, kunci: p.historis.kunci, berkas: p.historis.berkas, bobot: p.historis.bobotBerkas, bobotDari: p.historis.bobotDari, huruf: p.historis.huruf, ambang: lama.evaluasi.batasCapaian });
       const r = await H.data(_sb.from("portfolios").update({ data }).eq("id", p.id).select("id"));
       if (r.length) { hasil.n++; p.historis = data.historis; } else hasil.tertunda++;
     }
     return hasil;
   };
-  const kabarHitung = r => (r.n ? `, ${r.n} kelas dihitung ulang` : "") + (r.tertunda ? `, ${r.tertunda} kelas menunggu dihitung ulang oleh Admin STEM` : "");
+  const kabarHitung = H.kabarHitung = r => (r.n ? `, ${r.n} kelas dihitung ulang` : "") + (r.tertunda ? `, ${r.tertunda} kelas menunggu dihitung ulang oleh Admin STEM` : "");
   /* Kelas yang nilainya masih memakai versi peta lama. */
   const usang = () => H.ctx.ccs.filter(c => H.statusPeta(c) !== "belum" && H.ctx.pf.some(p => p.historis.ccId === c.id && !p.historis.lengkap && p.historis.versiPeta !== (c.rancangan.petaAsesmen.diperbarui || "")));
   H.hitungUlang = async () => {

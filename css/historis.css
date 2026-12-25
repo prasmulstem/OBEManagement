@@ -43,3 +43,5 @@
 .hs-rps td:nth-child(2){min-width:220px;max-width:280px;overflow-wrap:anywhere}
 .hs-rps td:nth-child(4){min-width:240px}
 select.hs-kosong{border-color:#C0392B}
+.hs-slot td{background:#F3F6F9}
+.hs-opsi td:first-child{padding-left:22px}

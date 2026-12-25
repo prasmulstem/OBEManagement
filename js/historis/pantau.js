@@ -6,25 +6,34 @@
   const ubin = (n, dari, teks) => `<div class="hs-ubin"><b>${n}${dari == null ? "" : `<span> / ${dari}</span>`}</b><div>${teks}</div></div>`;
 
   H.layar.pantau = () => {
-    const mk = H.mkKur(), kur = H.ctx.curs.find(c => c.id === H.kurId), wajib = mk.filter(c => !c.is_elective);
+    const semua = H.mkKur(), kur = H.ctx.curs.find(c => c.id === H.kurId), mk = semua.filter(c => !c.slot), wajib = semua.filter(c => !c.opsi);
+    /* Slot Elective terisi bila angkatan itu punya nilai di MK pilihannya. */
+    const slot = {}, terisi = (c, a) => c.slot ? (slot[a] = slot[a] || H.slotTerisi(semua, x => adaNilai(x, a))).has(c.id) : adaNilai(c, a);
     const th = new Date().getFullYear(), angkatan = []; for (let a = kur.start_year; a <= Math.min(kur.end_year || th, 2025); a++) angkatan.push(a);
     const smt = [1, 2, 3, 4, 5, 6, 7, 8], jml = s => mk.filter(c => H.statusPeta(c) === s).length;
     const kotak = (a, s) => {
-      const d = mk.filter(c => c.semester === s), n = d.filter(c => adaNilai(c, a)).length, akhir = a + Math.floor((s - 1) / 2) + (s % 2 ? 1 : 1.5);
+      const d = wajib.filter(c => c.semester === s), n = d.filter(c => terisi(c, a)).length, akhir = a + Math.floor((s - 1) / 2) + (s % 2 ? 1 : 1.5);
       if (!d.length) return "<td>–</td>";
       const belum = akhir > th + new Date().getMonth() / 12, kelas = n === d.length ? "penuh" : n ? "sebagian" : belum ? "belum" : "kosong";
       return `<td><button class="hs-kotak ${kelas} ${sel && sel.a === a && sel.s === s ? "aktif" : ""}" title="Lihat mata kuliahnya" onclick="CplHistoris.bukaKotak(${a},${s})">${n}/${d.length}</button></td>`;
     };
+    const luar = new Map(); H.ctx.pf.filter(p => String(p.historis.ccId).startsWith("luar:")).forEach(p => {
+      const n = Object.values(p.historis.angkatan || {}).reduce((a, b) => a + b, 0), x = luar.get(p.historis.ccId); if (x) x[1] += n; else luar.set(p.historis.ccId, [`${p.historis.ccId.slice(5)} ${p.mk}`, n]); });
     const rinci = !sel ? "" : (() => {
-      const d = mk.filter(c => c.semester === sel.s), kosong = d.filter(c => !adaNilai(c, sel.a));
+      const d = wajib.filter(c => c.semester === sel.s), kosong = d.filter(c => !terisi(c, sel.a));
       return `<div class="kartu"><b>Angkatan ${sel.a}, semester ${sel.s}</b><p class="lap-ket">${kosong.length ? `Belum ada nilai: ${kosong.map(c => esc(`${H.kodeMk(c)} ${H.namaMk(c)}`)).join(", ")}` : "Semua mata kuliah sudah punya nilai."}</p></div>`;
     })();
     H.isi(`<div class="hs-baris">${ubin(mk.filter(c => c.cpl.length).length, mk.length, "MK sudah dipetakan ke CPL")}${ubin(jml("disahkan"), mk.length, "peta asesmen disahkan")}
         ${ubin(jml("rps") + jml("usulan"), null, "peta menunggu dicek Kaprodi")}${ubin(mk.filter(c => H.ctx.pf.some(p => p.historis.ccId === c.id)).length, mk.length, "MK sudah punya nilai")}</div>
-      <h4 class="sec-judul">Nilai yang sudah masuk</h4><p class="lap-ket">Jumlah mata kuliah yang sudah punya nilai dari semua mata kuliah di semester itu. Klik kotak untuk melihat yang belum ada. MK pilihan ikut dihitung, jadi semester 5–8 tidak selalu penuh.</p>
+      <h4 class="sec-judul">Nilai yang sudah masuk</h4><p class="lap-ket">Jumlah mata kuliah yang sudah punya nilai dari semua mata kuliah di semester itu. Klik kotak untuk melihat yang belum ada. MK pilihan mengisi slot Elective, jadi tidak dihitung satu per satu.</p>
       <div class="lap-scroll"><table class="tbl-data lap-tabel hs-grid"><thead><tr><th>Angkatan</th>${smt.map(s => `<th>Smt ${s}</th>`).join("")}</tr></thead><tbody>
         ${angkatan.map(a => `<tr><td><b>${a}</b></td>${smt.map(s => kotak(a, s)).join("")}</tr>`).join("")}</tbody></table></div>${rinci}
-      ${H.admin() ? `<h4 class="sec-judul">Data contoh</h4><p class="lap-ket">Hapus portofolio, kelas, dan mahasiswa contoh dari semua prodi sebelum memasukkan nilai asli. Kurikulum, RPS asli, dan akun tidak disentuh.</p>
+      ${luar.size ? `<h4 class="sec-judul">Nilai tanpa mata kuliah di kurikulum</h4><p class="lap-ket">Nilainya tersimpan dan masuk transkrip, tetapi belum dihitung ke CPL. Tambahkan MK-nya di Kurikulum OBE atau pilih padanannya di tab Impor nilai, lalu impor ulang berkasnya.</p>
+        <p class="lap-ket">${[...luar.values()].sort().map(([nama, n]) => `${esc(nama)} (${n} mahasiswa)`).join(", ")}</p>${H.bolehUbah() && H.punyaSlot() ? `<p class="lap-ket">Bila ada yang sebenarnya MK pilihan, masukkan ke daftar pilihan prodi supaya mengisi slot Elective dan dihitung ke CPL.</p>
+        <div class="a2-filter"><select id="hsLuar" aria-label="Mata kuliah di luar kurikulum">${[...luar].sort((a, b) => a[1][0].localeCompare(b[1][0])).map(([id, [nama]]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join("")}</select><button class="tbl tbl-garis" onclick="CplHistoris.jadikanPilihan(document.getElementById('hsLuar').value)">Jadikan MK pilihan</button></div>` : ""}` : ""}
+      ${H.admin() ? `<h4 class="sec-judul">Nilai ganda</h4><p class="lap-ket">Periksa apakah ada nilai mahasiswa, mata kuliah, dan semester yang sama tercatat dua kali, di semua prodi.</p>
+        <button class="tbl tbl-garis" onclick="CplHistoris.cekGanda()">Periksa nilai ganda</button>
+      <h4 class="sec-judul">Data contoh</h4><p class="lap-ket">Hapus portofolio, kelas, dan mahasiswa contoh dari semua prodi sebelum memasukkan nilai asli. Kurikulum, RPS asli, dan akun tidak disentuh.</p>
         <button class="tbl tbl-garis" onclick="CplHistoris.cekContoh()">Periksa data contoh</button>` : ""}`);
   };
   H.bukaKotak = (a, s) => { sel = sel && sel.a === a && sel.s === s ? null : { a, s }; H.render(); };

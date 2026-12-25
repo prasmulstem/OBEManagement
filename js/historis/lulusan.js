@@ -2,7 +2,7 @@
 (function (H) {
   "use strict";
   const f1 = v => v == null ? "–" : v.toFixed(1).replace(".", ","), f2 = v => v == null ? "–" : v.toFixed(2).replace(".", ",");
-  const URUT = { Ganjil: 1, Pendek: 2, Genap: 3 }, MUTU = { A: 4, AB: 3.5, B: 3, BC: 2.5, C: 2, D: 1, E: 0 };
+  const MUTU = { A: 4, AB: 3.5, B: 3, BC: 2.5, C: 2, D: 1, E: 0 };
   const saring = { angkatan: null, status: "lulus" };
   let cache = { prodi: null, mk: [] };
 
@@ -12,10 +12,7 @@
     const r = await a3Semua(() => _sb.from("portfolios").select("id,judul,kode,data").eq("program_id", H.ctx.prog.id).eq("kind", "course").order("id"));
     if (r.error) throw new Error(r.error.message);
     const baris = r.data.filter(p => !H.adalahContoh(p.judul));
-    const mk = lapOlah(baris).map((k, i) => {
-      const h = baris[i].data && baris[i].data.historis;
-      return Object.assign(k, { ccId: h ? h.ccId : null, urut: (k.tahun || "") + (URUT[k.semester] || 0), hurufResmi: (h && h.huruf) || {} });
-    });
+    const mk = await H.olahProdi(H.prodi, baris);
     cache = { prodi: H.prodi, pf: H.ctx.pf, mk };
     return mk;
   };
@@ -25,7 +22,7 @@
     const orang = new Map(mhs.map(m => [String(m.nim).trim(), { nim: m.nim, nama: m.name, mk: new Map() }]));
     mk.forEach(k => k.mhs.forEach(m => {
       const o = orang.get(m.nim); if (!o) return;
-      const kunci = k.ccId || H.normKode(k.kode) || H.normNama(k.nama), lama = o.mk.get(kunci);
+      const kunci = k.kunciMk || k.ccId || H.normKode(k.kode) || H.normNama(k.nama), lama = o.mk.get(kunci);
       if (!lama || k.urut >= lama.urut) o.mk.set(kunci, { urut: k.urut, sks: k.sks, cpl: m.cpl, huruf: k.hurufResmi[m.nim] || m.huruf });
     }));
     const hasil = [...orang.values()].map(o => {
@@ -51,11 +48,13 @@
     const map = new Map(); ccs.forEach(c => c.cpl.forEach(p => map.set(p.code, p)));
     const daftarCpl = [...map.values()].sort((a, b) => caUrutKode(a.code, b.code)), ambang = Number(kur && kur.ambang_capaian) || 70;
     const r = H.hitungLulusan(mk, milik.filter(m => pas(m) && m.cohort_year === saring.angkatan), daftarCpl, ambang);
-    r.cpl.forEach(c => { const p = ccs.filter(x => x.cpl.some(q => q.code === c.code)); c.nMk = p.length; c.nNilai = p.filter(x => H.ctx.pf.some(q => q.historis.ccId === x.id && (q.historis.angkatan || {})[saring.angkatan])).length; });
-    const dipakai = ccs.filter(x => H.ctx.pf.some(q => q.historis.ccId === x.id && (q.historis.angkatan || {})[saring.angkatan]));
-    return Object.assign(r, { angkatan, kur, ambang, nKur: ccs.length, nDipakai: dipakai.length, nSah: dipakai.filter(x => H.statusPeta(x) === "disahkan").length });
+    /* MK pilihan dihitung lewat slot Elective-nya. */
+    const punya = x => H.ctx.pf.some(q => q.historis.ccId === x.id && (q.historis.angkatan || {})[saring.angkatan]), slot = H.slotTerisi(ccs, punya), wajib = ccs.filter(x => !x.opsi), terisi = x => x.slot ? slot.has(x.id) : punya(x);
+    r.cpl.forEach(c => { const p = wajib.filter(x => x.cpl.some(q => q.code === c.code)); c.nMk = p.length; c.nNilai = p.filter(terisi).length; });
+    const dipakai = ccs.filter(punya);
+    return Object.assign(r, { angkatan, kur, ambang, nKur: wajib.length, nDipakai: wajib.filter(terisi).length, nPeta: dipakai.length, nSah: dipakai.filter(x => H.statusPeta(x) === "disahkan").length });
   };
-  const catatan = r => `Diukur dari ${r.nDipakai} dari ${r.nKur} mata kuliah kurikulum yang nilainya sudah masuk. ${r.nSah} dari ${r.nDipakai} peta asesmennya sudah disahkan Kaprodi.`;
+  const catatan = r => `Diukur dari ${r.nDipakai} dari ${r.nKur} mata kuliah kurikulum yang nilainya sudah masuk. ${r.nSah} dari ${r.nPeta} peta asesmennya sudah disahkan Kaprodi.`;
   const tabelCpl = r => `<table class="tbl-data lap-tabel"><thead><tr><th>CPL</th><th>Deskripsi</th><th>Rata-rata</th><th>Mencapai ≥ ${r.ambang}</th><th>MK terukur</th></tr></thead><tbody>${r.cpl.map(c =>
     `<tr><td><b>${esc(c.code)}</b></td><td class="hs-desk">${esc(c.desc)}</td><td>${f1(c.rata)}</td><td>${c.capai == null ? "Belum terukur" : `${Math.round(c.capai)}% dari ${c.n}`}</td><td>${c.nNilai} dari ${c.nMk}</td></tr>`).join("")}</tbody></table>`;
   const radar = r => { const c = r.cpl.filter(x => x.rata != null); return trRadar(c.map(x => x.code), [{ name: `Angkatan ${saring.angkatan}`, color: "#1F5F99", values: c.map(x => x.rata) }], { ambang: r.ambang, w: 380, h: 330 }); };

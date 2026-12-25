@@ -7,6 +7,7 @@
     kodeMk: /^(subject short|kode( mk| mata kuliah| matakuliah)?|course code)$/, namaMk: /^(subject|mata kuliah|matakuliah|nama mk|nama mata kuliah|course( name)?|mk)$/,
     kelas: /^(kelas|class|section)$/, tahun: /^(tahun( akademik| ajaran)?|academic year|ta akademik)$/, semester: /^(academic session|semester|term|smt)$/,
     huruf: /^(final marks|grade( nilai)?|nilai huruf|huruf)$/,
+    dosen: /^(dosen|dosen pengampu|pengampu|lecturer)$/, sumber: /^berkas asal$/,
     akhir: /^(na|score final|nilai akhir|total|final (score|grade)|nilai total|angka|nilai angka)$/
   };
   const label = v => String(v == null ? "" : v).toLowerCase().replace(/\s+/g, " ").replace(/\s*[(:]?\s*\d+([.,]\d+)?\s*%\s*\)?/g, "").trim().replace(/\.$/, "");
@@ -78,7 +79,7 @@
       }
       const id = [H.normKode(kode), H.normNama(nama), kelas, tahun, semester].join("|");
       if (!kel.has(id)) kel.set(id, { kode, nama, kelas, tahun, semester, petunjuk: [asal.sheet, asal.berkas.replace(/\.\w+$/, "")], berkas: `${asal.berkas} › ${asal.sheet}`,
-        bobot: Math.abs(jb - 100) < 0.6 ? bobot : null, mhs: [], ditolak: 0, tanpaNilai: [] });
+        bobot: Math.abs(jb - 100) < 0.6 ? bobot : null, mhs: [], ditolak: 0, tanpaNilai: [], dosen: String(sel(r, "dosen") || "").trim(), bkd: !!kolom.sumber });
       const g = kel.get(id), m = { nim, nama: String(sel(r, "nama") || "").trim(), nilai, huruf };
       if (bobotBaris && !g.bobot) g.bobot = bobotBaris;
       /* Belum dinilai: tidak ada satu pun komponen berisi, padahal huruf resminya bukan E. Nol palsu ini tidak boleh ikut dihitung. */
@@ -161,8 +162,9 @@
     const m = [], cc = H.ctx.ccs.find(c => c.id === g.ccId), kosong = g.mhs.filter(x => ["tugas", "uts", "uas"].some(k => g.asal.mhs.some(y => y.nilai[k] !== null) && x.nilai[k] === null)).length;
     if (!g.mhs.length) m.push(["x", "Tidak ada NIM yang terdaftar di prodi ini"]);
     else if (!g.kurId) m.push(["x", "Angkatan mahasiswa di luar kurikulum 2021–2025"]);
+    else if (!cc && g.asal.nama && !g.asal.portofolio) m.push(["i", `Tidak ada di kurikulum: ${g.asal.kode} ${g.asal.nama}. Pilih padanannya, atau biarkan: nilainya disimpan sebagai data tanpa CPL`]);
     else if (!cc) m.push(["x", `Tidak ada di kurikulum: ${[g.asal.kode, g.asal.nama].filter(Boolean).join(" ") || "MK tanpa nama"}. Pilih padanannya atau biarkan`]);
-    else if (!cc.cpl.length && !g.asal.portofolio) m.push(["x", "MK belum dipetakan ke CPL"]);
+    else if (!cc.cpl.length && !g.asal.portofolio) m.push(["i", "MK belum dipetakan ke CPL. Nilainya disimpan dulu, CPL dihitung setelah pemetaannya ada"]);
     if (!g.tahun || !g.semester) m.push(["x", "Isi tahun akademik dan semester"]);
     if (new Set(g.mhs.map(x => x.nim)).size < g.mhs.length) m.push(["x", "Ada NIM ganda dalam kelas ini"]);
     if (g.perkiraan) m.push(["i", "Semester diperkirakan dari angkatan"]);
@@ -171,8 +173,9 @@
     if (g.tanpaNilai) m.push(["i", `${g.tanpaNilai} mahasiswa belum punya nilai komponen, dilewati`]);
     if (g.belumLengkap.length) m.push(["i", `Nilai ${g.belumLengkap.map(k => ({ tugas: "Tugas", uts: "UTS", uas: "UAS" })[k]).join(" dan ")} semua 0, kemungkinan belum diisi`]);
     if (g.asal.portofolio) { if (cc) m.push(...H.masalahPortofolio(g, cc)); return m; }
-    const sudah = cc ? H.nimPortofolio(cc.id, `${g.tahun} ${g.semester}`) : new Set(), dobel = g.mhs.filter(x => sudah.has(x.nim)).length;
-    if (dobel) m.push(["i", `${dobel} mahasiswa sudah punya portofolio lengkap dari dosen, nilai SAP-nya dilewati`]);
+    const sudah = cc ? H.nimDidahulukan(g) : new Set(), dobel = g.mhs.filter(x => sudah.has(x.nim)).length;
+    if (dobel) m.push(["i", g.asal.bkd ? `${dobel} mahasiswa sudah punya portofolio lengkap dari dosen, nilai BKD-nya dilewati` : `${dobel} mahasiswa sudah punya nilai dari portofolio dosen atau BKD, nilai SAP-nya dilewati`]);
+    if (g.asal.bkd && cc && H.adaNilaiSap(cc.id, `${g.tahun} ${g.semester}`)) m.push(["i", "Menggantikan nilai SAP mahasiswa yang sama"]);
     if (!g.asal.bobot) m.push(["i", "Berkas tidak memuat bobot, memakai bobot di peta asesmen"]);
     else if (g.asal.bobotDari !== "berkas") m.push(["i", `Bobot: ${g.asal.bobotDari}`]);
     if (cc && g.asal.nama && H.normNamaMk(g.asal.nama) !== H.normNamaMk(H.namaMk(cc))) m.push(["i", `Nama di berkas: ${g.asal.nama}`]);
@@ -185,10 +188,11 @@
 
   /* ---------- Layar ---------- */
   let wz = { grup: [], pesan: [], mentah: [], sibuk: false };
+  H.sibuk = () => wz.sibuk;
   const susunGrup = () => {
     const semua = wz.mentah.flatMap(H.pasangkan);
     wz.grup = semua.filter(g => g.mhs.length); wz.lewat = semua.length - wz.grup.length;
-    const macet = g => H.masalah(g).some(m => m[0] === "x") || !g.pilih;   // yang perlu diperiksa tampil paling atas
+    const macet = g => !g.ccId || H.masalah(g).some(m => m[0] === "x") || !g.pilih;   // yang perlu diperiksa tampil paling atas
     wz.grup = [...wz.grup.filter(macet), ...wz.grup.filter(g => !macet(g))];
   };
   H.layar.impor = () => {
@@ -196,7 +200,7 @@
     const siap = wz.grup.filter(g => g.pilih && !H.masalah(g).some(m => m[0] === "x"));
     const komp = g => ["tugas", "uts", "uas", "akhir"].filter(k => g.asal.mhs.some(m => m.nilai[k] !== null)).map(k => ({ tugas: "Tugas", uts: "UTS", uas: "UAS", akhir: "Nilai akhir" })[k]).join(", ");
     const baris = wz.grup.map((g, i) => {
-      const m = H.masalah(g), ada = H.ctx.pf.some(p => p.historis.kunci === H.kunci(g.ccId, `${g.tahun} ${g.semester}`, g.kelas)), b = g.asal.bobot;
+      const m = H.masalah(g), ada = H.ctx.pf.some(p => p.historis.kunci === H.kunciGrup(g)), b = g.asal.bobot;
       return `<tr><td><input type="checkbox" aria-label="Impor baris ini" ${g.pilih ? "checked" : ""} onchange="CplHistoris.ubahGrup(${i},'pilih',this.checked)"></td>
         <td class="sel-sub">${esc(g.asal.berkas)}</td>
         <td><select aria-label="Mata kuliah" onchange="CplHistoris.ubahGrup(${i},'ccId',this.value)"><option value="">Pilih MK…</option>${H.ctx.ccs.filter(c => c.curriculum_id === g.kurId).map(c => `<option value="${c.id}" ${c.id === g.ccId ? "selected" : ""}>${esc(H.kodeMk(c))} ${esc(H.namaMk(c))}</option>`).join("")}</select></td>
@@ -207,7 +211,7 @@
         <td>${m.map(x => `<div class="hs-${x[0]}">${esc(x[1])}</div>`).join("")}${ada ? '<div class="hs-i">Sudah pernah diimpor, akan diperbarui</div>' : ""}${m.length || ada ? "" : "Siap"}${g.asal.portofolio ? H.pilihanCpl(g, i) : ""}</td></tr>`;
     }).join("");
     H.isi(`<div class="kartu"><h4 class="sec-judul">1. Pilih berkas nilai</h4>
-        <p class="lap-ket">Pilih folder nilai dari SharePoint sekaligus. Ekspor SAP "Nilai dan bobot" langsung dikenali. Portofolio dosen (.json) masuk utuh dengan semua asesmennya. Berkas lain cukup punya kolom NIM serta Tugas, UTS, dan UAS (atau nilai akhir).</p>
+        <p class="lap-ket">Pilih folder nilai dari SharePoint sekaligus. Ekspor SAP "Nilai dan bobot" langsung dikenali. Portofolio dosen (.json) masuk utuh dengan semua asesmennya. Untuk mahasiswa, MK, dan semester yang sama, yang dipakai adalah portofolio dosen, lalu laporan BKD, lalu SAP. Berkas lain cukup punya kolom NIM serta Tugas, UTS, dan UAS (atau nilai akhir).</p>
         <div class="a2-filter"><label class="tbl tbl-utama krk-impor">Pilih folder<input type="file" webkitdirectory multiple hidden onchange="CplHistoris.pilihBerkas(this)"></label>
           <label class="tbl tbl-garis krk-impor">Pilih berkas Excel atau JSON<input type="file" accept=".xlsx,.xls,.csv,.json" multiple hidden onchange="CplHistoris.pilihBerkas(this)"></label>
           <button class="tbl tbl-garis" onclick="CplHistoris.templat()">Unduh templat</button><span id="hsProgres"></span></div></div>
@@ -252,25 +256,37 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Kode MK", "Mata Kuliah", "Kelas", "Tahun Akademik", "Semester", "NIM", "Nama", "Tugas", "UTS", "UAS"]]), "Nilai");
     XLSX.writeFile(wb, "Templat_Nilai_Historis.xlsx");
   };
+  /* Urutan sumber nilai: portofolio lengkap dosen, lalu laporan BKD, lalu SAP. Kelas BKD punya kunci sendiri supaya tidak menimpa kelas SAP bernama sama. */
+  H.idMk = g => g.ccId || H.idLuar(g.asal.kode, g.asal.nama);
+  H.kunciGrup = g => H.kunci(H.idMk(g), `${g.tahun} ${g.semester}`, g.kelas) + (g.asal.bkd ? "|BKD" : "");
+  H.nimDidahulukan = g => H.nimPortofolio(H.idMk(g), `${g.tahun} ${g.semester}`, !g.asal.bkd);
   H.simpanSatu = async g => {
     if (g.asal.portofolio) return H.simpanPortofolio(g);
-    const sudah = H.nimPortofolio(g.ccId, `${g.tahun} ${g.semester}`);
-    if (sudah.size) { g.mhs = g.mhs.filter(m => !sudah.has(m.nim)); if (!g.mhs.length) return; }
-    const cc = H.ctx.ccs.find(c => c.id === g.ccId), term = `${g.tahun} ${g.semester}`, kunci = H.kunci(cc.id, term, g.kelas), kur = H.ctx.curs.find(c => c.id === cc.curriculum_id);
-    if (H.statusPeta(cc) === "belum") await H.simpanPeta(cc, H.petaUntuk(cc));
-    const data = H.susunPortofolio({ cc, prog: H.ctx.prog, peta: cc.rancangan.petaAsesmen, mhs: g.mhs, tahun: g.tahun, semester: g.semester, kelas: g.kelas, kunci, berkas: g.asal.berkas, bobot: g.asal.bobot, bobotDari: g.asal.bobotDari, huruf: Object.fromEntries(g.mhs.filter(m => m.huruf).map(m => [m.nim, m.huruf])), ambang: kur && kur.ambang_capaian });
+    const sudah = H.nimDidahulukan(g);
+    if (sudah.size) {
+      const sisa = g.mhs.filter(m => !sudah.has(m.nim)); if (!sisa.length) return;
+      /* Komponen yang ada di kelas ini tetap dihitung walau semua mahasiswa yang tersisa kosong nilainya (kosong = 0). */
+      H.KOMP.filter(x => g.mhs.some(m => m.nilai[x.k] !== null)).forEach(x => sisa.forEach(m => { if (m.nilai[x.k] === null) m.nilai[x.k] = 0; }));
+      g.mhs = sisa;
+    }
+    const cc = H.ctx.ccs.find(c => c.id === g.ccId) || H.mkLuar(g.asal.kode, g.asal.nama, g.kurId), term = `${g.tahun} ${g.semester}`, kunci = H.kunciGrup(g), kur = H.ctx.curs.find(c => c.id === cc.curriculum_id);
+    if (cc.cpl.length && H.statusPeta(cc) === "belum") await H.simpanPeta(cc, H.petaUntuk(cc));
+    const nim = new Set(g.mhs.map(m => m.nim)), sap = g.asal.bkd ? await H.bacaSap(cc.id, term, nim) : { huruf: {}, kelas: [] };
+    if (g.ccId) sap.kelas.push(...(await H.bacaSap(H.idLuar(g.asal.kode, g.asal.nama), term, nim, true)).kelas);   // dulu tersimpan tanpa kaitan kurikulum
+    const data = H.susunPortofolio({ cc, prog: H.ctx.prog, peta: H.statusPeta(cc) === "belum" ? H.PETA_KOSONG : cc.rancangan.petaAsesmen, mhs: g.mhs, bkd: g.asal.bkd, dosen: g.asal.dosen, tahun: g.tahun, semester: g.semester, kelas: g.kelas, kunci, berkas: g.asal.berkas, bobot: g.asal.bobot, bobotDari: g.asal.bobotDari, huruf: Object.assign(sap.huruf, Object.fromEntries(g.mhs.filter(m => m.huruf).map(m => [m.nim, m.huruf]))), ambang: kur && kur.ambang_capaian });
     const baris = { judul: `${H.namaMk(cc)} — ${H.kodeMk(cc)} (${term}, kelas ${g.kelas})`, mk: H.namaMk(cc), kode: H.kodeMk(cc), tahun: g.tahun, kelas: g.kelas, academic_year: g.tahun, semester: g.semester, term, data, status: "final" };
-    const lama = H.ctx.pf.find(p => p.historis.kunci === kunci);
-    if (lama) { const r = await H.data(_sb.from("portfolios").update(baris).eq("id", lama.id).select("id")); if (!r.length) throw new Error("diimpor akun lain, hanya Admin STEM yang bisa memperbarui"); lama.historis = data.historis; return; }
-    const baru = await H.data(_sb.from("portfolios").insert(Object.assign({ owner: H.ctx.pemilik, program_id: H.ctx.prog.id, kind: "course" }, baris)).select("id,owner,program_id,judul,term").single());
+    const lama = H.ctx.pf.find(p => p.historis.kunci === kunci && !p.historis.lengkap);
+    if (lama) { const r = await H.data(_sb.from("portfolios").update(baris).eq("id", lama.id).select("id")); if (!r.length) throw new Error("diimpor akun lain, hanya Admin STEM yang bisa memperbarui"); lama.historis = data.historis; return H.lepasDariSap(sap.kelas); }
+    const baru = await H.data(_sb.from("portfolios").insert(Object.assign({ owner: H.ctx.pemilik, program_id: H.ctx.prog.id, kind: "course" }, baris)).select("id,owner,program_id,judul,mk,term").single());
     H.ctx.pf.push(Object.assign(baru, { historis: data.historis }));
+    await H.lepasDariSap(sap.kelas);
   };
   const siapSimpan = () => wz.grup.filter(g => g.pilih && !H.masalah(g).some(m => m[0] === "x"));
   const simpanDaftar = async (daftar, kabar) => {
-    const kunci = daftar.map(g => H.kunci(g.ccId, `${g.tahun} ${g.semester}`, g.kelas)), gagal = []; let ok = 0;
+    const urutan = g => g.asal.portofolio ? 0 : g.asal.bkd ? 1 : 2, kunci = daftar.map(H.kunciGrup), gagal = []; let ok = 0;
     /* Dua kode berbeda bisa menuju satu MK di semester yang sama; bedakan kelasnya agar tidak saling menimpa. */
-    daftar.forEach((g, i) => { let n = 0; while (kunci.indexOf(kunci[i]) !== i) { g.kelas = String.fromCharCode(66 + n++); kunci[i] = H.kunci(g.ccId, `${g.tahun} ${g.semester}`, g.kelas); } });
-    for (const g of [...daftar].sort((a, b) => !!b.asal.portofolio - !!a.asal.portofolio)) {   // portofolio lengkap dulu, baru nilai SAP
+    daftar.forEach((g, i) => { let n = 0; while (kunci.indexOf(kunci[i]) !== i) { g.kelas = String.fromCharCode(66 + n++); kunci[i] = H.kunciGrup(g); } });
+    for (const g of [...daftar].sort((a, b) => urutan(a) - urutan(b))) {
       kabar(ok + gagal.length + 1, daftar.length);
       try { await H.simpanSatu(g); ok++; g.selesai = true; } catch (e) { gagal.push(`${g.asal.kode} ${g.asal.nama} ${g.tahun} ${g.semester}: ${e.message}`); }
     }
@@ -291,7 +307,8 @@
       for (const p of await H.data(_sb.from("programs").select("code").order("code"))) {
         await H.muat(p.code); susunGrup();
         const siap = siapSimpan(), r = await simpanDaftar(siap, (i, n) => { if (b) b.textContent = `${p.code}: ${i} dari ${n}…`; });
-        hasil.push(`${p.code}: ${r.ok} kelas tersimpan, ${wz.grup.length - r.ok} perlu diperiksa`, ...r.gagal);
+        const luar = siap.filter(g => g.selesai && !g.ccId && !g.asal.portofolio).length;
+        hasil.push(`${p.code}: ${r.ok} kelas tersimpan${luar ? ` (${luar} di antaranya MK yang tidak ada di kurikulum, disimpan tanpa CPL)` : ""}, ${wz.grup.length - r.ok} perlu diperiksa`, ...r.gagal);
       }
     } catch (e) { hasil.push("Berhenti: " + e.message); }
     wz.sibuk = false; await H.muat(asal); susunGrup(); wz.pesan = hasil; wz.judulPesan = "Hasil simpan semua prodi"; H.render();

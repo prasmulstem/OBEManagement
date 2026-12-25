@@ -8,7 +8,7 @@
    ===================================================================== */
 (function (w) {
   "use strict";
-  const H = w.CplHistoris = { rpsBerkas: [], tab: "pantau", prodi: null, kurId: null, ctx: null };
+  const H = w.CplHistoris = { rpsBerkas: [], tab: "pantau", prodi: null, kurId: null, ctx: null, lapOlahAsli: w.lapOlah };
 
   /* ---------- Tetapan ---------- */
   H.KOMP = [
@@ -33,12 +33,19 @@
     const n = typeof v === "number" ? v : Number(String(v).trim().replace(",", "."));
     return Number.isFinite(n) ? n : null;
   };
+  /* Urutan semester. Sejak 2024/2025 semester pendek berjalan sesudah Genap; sebelumnya di antara Ganjil dan Genap. */
+  H.urutTerm = (tahun, semester) => {
+    const t = Number(String(tahun || "").slice(0, 4)), s = String(semester || "");
+    return t ? t * 10 + (/genap/i.test(s) ? 3 : /pendek|antara/i.test(s) ? (t >= 2024 ? 4 : 2) : /ganjil/i.test(s) ? 1 : 0) : 0;
+  };
   /* Nama MK dibandingkan tanpa tanda "(X)", tanda baca, dan besar-kecil huruf. */
   H.normNama = s => String(s || "").toLowerCase().replace(/\(x\)/g, " ").replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ").replace(/\biii\b/g, "3").replace(/\bii\b/g, "2").replace(/\bi\b/g, "1").trim();
   H.normKode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  /* Nama elektif di kurikulum memakai awalan, mis. "Elective II: Quantitative Finance". */
-  H.normNamaMk = s => H.normNama(String(s || "").replace(/^\s*elective\s+[ivx\d]+\s*[:·-]\s*/i, ""));
+  /* Nama elektif di kurikulum memakai awalan, mis. "Elective II: Quantitative Finance". Ejaan yang berbeda antara
+     berkas nilai dan kurikulum disamakan: Introduction/Intro, Photovoltaics/PV, keterangan "(SEMT 3)", dst. */
+  H.normNamaMk = s => H.normNama(String(s || "").replace(/^\s*electives?\b(?:\s+[ivx\d]+)?\s*[:·-]\s*/i, "").replace(/\(\s*se?m(es)?t?(er)?\.?\s*\d+\s*\)/i, ""))
+    .replace(/\bintroduction\b/g, "intro").replace(/\bphotovoltaics?\b/g, "pv").replace(/\bstatistic\b/g, "statistics").replace(/\bco operative\b/g, "cooperative").replace(/^civilization of pluralism$/, "civilization and pluralism");
   H.kodeMk = cc => cc.code || (cc.courses && cc.courses.code) || "";
   H.namaMk = cc => (cc.courses && cc.courses.name) || "";
   H.adalahContoh = judul => /^\s*\[TES/i.test(judul || "");
@@ -113,11 +120,11 @@
     if (kosong) catatan.push(`${kosong} CPMK memakai kode CPL yang tidak ada di MK ini, jadi dihubungkan ke semua CPL MK.`);
     if (o.tingkat !== "minggu") catatan.push("Jadwal mingguan RPS tidak terbaca, jadi andil Tugas, UTS, dan UAS dibagi rata.");
     return { status: o.kaitan && !lintas && !kosong && o.tingkat === "minggu" ? "rps" : "usulan", dari: `${o.berkas} (${o.periode})`,
-      bobot: Object.assign({}, H.BOBOT_BAWAAN), cpmk: H.normalkanAndil(cpmk), catatan };
+      bobot: Object.assign({}, o.bobot || H.BOBOT_BAWAAN), cpmk: H.normalkanAndil(cpmk), catatan };
   };
   H.rpsBerkasUntuk = cc => {
     const kode = H.normKode(H.kodeMk(cc)), nama = H.normNamaMk(H.namaMk(cc));
-    const nilai = o => (H.normNama(o.nama) === nama ? 4 : 0) + (o.kode && H.normKode(o.kode) === kode ? 2 : 0);
+    const nilai = o => (H.normNamaMk(o.nama) === nama ? 4 : 0) + (o.kode && H.normKode(o.kode) === kode ? 2 : 0);
     // Nama yang sama dari prodi sendiri didahulukan atas prodi lain.
     const milik = (o, n) => o.prodi !== H.ctx.prog.code ? 0 : n >= 4 ? 3 : 1;
     return H.rpsBerkas.map(o => [nilai(o) && nilai(o) + milik(o, nilai(o)), o]).filter(x => x[0])
@@ -133,11 +140,13 @@
     return { status: "usulan", dari: "", bobot: Object.assign({}, H.BOBOT_BAWAAN), cpmk: H.normalkanAndil(cpmk),
       catatan: ["Belum ada RPS dengan nama MK yang sama. Andil dibagi rata."] };
   };
+  /* MK yang belum dibebani CPL: nilainya tetap disimpan, dan dihitung ke CPL setelah pemetaannya ada. */
+  H.PETA_KOSONG = { status: "belum", bobot: H.BOBOT_BAWAAN, cpmk: [] };
   H.statusPeta = cc => { const p = cc.rancangan && cc.rancangan.petaAsesmen; return p && p.cpmk && p.cpmk.length ? (H.STATUS[p.status] ? p.status : "usulan") : "belum"; };
   H.petaUntuk = cc => {
     if (H.statusPeta(cc) !== "belum") return cc.rancangan.petaAsesmen;
-    const kode = cc.cpl.map(c => c.code), nama = H.normNama(H.namaMk(cc));
-    const calon = H.ctx.rps.filter(r => H.normNama(r.mk) === nama)
+    const kode = cc.cpl.map(c => c.code), nama = H.normNamaMk(H.namaMk(cc));
+    const calon = H.ctx.rps.filter(r => H.normNamaMk(r.mk) === nama)
       .sort((a, b) => (b.program_id === H.ctx.prog.id) - (a.program_id === H.ctx.prog.id) || (b.asesmen || []).length - (a.asesmen || []).length);
     for (const r of calon) { const p = H.petaDariRps(r, kode); if (p) return p; }
     for (const o of H.rpsBerkasUntuk(cc)) { const p = H.petaDariBerkas(o, kode); if (p) return p; }
@@ -177,6 +186,7 @@
     });
     if (o.ambang != null) d.evaluasi.batasCapaian = Number(o.ambang);
     d.historis = { v: 1, kunci: o.kunci, ccId: o.cc.id, huruf: o.huruf || null, angkatan: H.hitungAngkatan(o.mhs), bobotDari: o.bobotDari || "", berkas: o.berkas || "", bobotBerkas: o.bobot || null, statusPeta: o.peta.status, versiPeta: o.peta.diperbarui || "", diperbarui: new Date().toISOString() };
+    if (o.bkd) Object.assign(d.historis, { bkd: true, nim: o.mhs.map(m => m.nim) });
     return d;
   };
   /* Kebalikan susunPortofolio: ambil nilai komponen agar peta baru bisa diterapkan ulang. */
@@ -187,7 +197,17 @@
       return { nim: m.nim, nama: m.nama, nilai };
     });
   };
+  /* MK yang tidak ada di kurikulum prodi (mis. program co-operative): nilainya tetap disimpan sebagai data, tanpa CPL. */
+  H.idLuar = (kode, nama) => "luar:" + (H.normKode(kode) || H.normNama(nama));
+  H.mkLuar = (kode, nama, kurId) => ({ id: H.idLuar(kode, nama), code: kode, sks: null, curriculum_id: kurId, cpl: [], rancangan: null, courses: { name: nama, code: kode } });
   H.kunci = (ccId, term, kelas) => [ccId, term, String(kelas || "A").toUpperCase()].join("|");
+
+  /* Daftar mahasiswa; kolom semester status baru ada setelah SQL 028 dijalankan. */
+  H.muatMahasiswa = async () => {
+    const kol = "nim,name,program_id,cohort_year,status", ambil = k => a3Semua(() => _sb.from("students").select(k).order("nim"));
+    const r = await ambil(kol + ",status_term"); if (!r.error) return r;
+    return ambil(kol);
+  };
 
   /* ---------- Muat data satu prodi ---------- */
   H.muat = async prodi => {
@@ -210,7 +230,7 @@
         .sort((a, b) => (a.semester || 99) - (b.semester || 99) || H.kodeMk(a).localeCompare(H.kodeMk(b)));
     }
     const [mhs, pf] = await Promise.all([
-      a3Semua(() => _sb.from("students").select("nim,name,program_id,cohort_year,status").order("nim")),
+      H.muatMahasiswa(),
       a3Semua(() => _sb.from("portfolios").select("id,owner,program_id,judul,mk,status,term,cpmk:data->cpmk,subcpmk:data->subcpmk,asesmen:data->asesmen,historis:data->historis").eq("kind", "course").order("id"))
     ]);
     if (mhs.error || pf.error) throw new Error((mhs.error || pf.error).message);
@@ -232,6 +252,7 @@
   H.tabBoleh = t => t === "penawaran" ? H.admin() : (t === "peta" || t === "impor") ? H.bolehUbah() : true;
   H.buka = async tab => {
     if (!H.boleh()) { toast("Hanya Admin STEM, Kaprodi, dan UPM"); return; }
+    if (H.sibuk && H.sibuk()) { toast("Nilai masih disimpan. Tunggu sampai selesai sebelum pindah tab atau prodi."); return; }   // pindah prodi di tengah simpan membuat nilai tercatat di prodi yang salah
     if (tab) H.tab = tab;
     if (!H.tabBoleh(H.tab)) H.tab = "pantau";
     const prodi = kerjaProdi();
